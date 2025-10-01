@@ -1,0 +1,590 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Multi-Level Word Search</title>
+    <!-- Use Tailwind CSS for a responsive and modern design -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;700&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+            background: radial-gradient(circle, #f1f5f9 0%, #e2e8f0 30%, #f1f5f9 60%, #cbd5e1 100%);
+            background-attachment: fixed;
+        }
+
+        .game-grid {
+            display: grid;
+            grid-template-columns: repeat(15, 1fr);
+            gap: 2px;
+            cursor: pointer;
+            user-select: none;
+            touch-action: none;
+        }
+
+        .grid-cell {
+            width: 100%;
+            padding-top: 100%;
+            /* 1:1 Aspect Ratio */
+            position: relative;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            font-size: 16px;
+            font-weight: bold;
+            background-color: #f8fafc;
+            border-radius: 4px;
+            transition: background-color 0.2s ease, transform 0.1s ease;
+            transform-origin: center;
+            color: #4b5563;
+        }
+
+        .grid-cell-content {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+        }
+
+        .marked {
+            background-color: #d1e5f8;
+            /* Light blue for selection */
+            color: #1e40af;
+            font-weight: bold;
+        }
+
+        .found {
+            background-color: #34d399;
+            /* Green for found words */
+            color: white;
+            font-weight: bold;
+            transition: all 0.3s ease;
+        }
+
+        .word-item.found-word {
+            text-decoration: line-through;
+            color: #9ca3af;
+            font-style: italic;
+        }
+
+        .modal {
+            display: none;
+            position: fixed;
+            z-index: 20;
+            left: 0;
+            top: 0;
+            width: 100%;
+            height: 100%;
+            background-color: rgba(0, 0, 0, 0.5);
+            justify-content: center;
+            align-items: center;
+        }
+
+        .hint-revealed {
+            animation: pulse 1.5s infinite;
+            background-color: #fca5a5;
+        }
+
+        @keyframes pulse {
+            0%,
+            100% {
+                transform: scale(1);
+            }
+
+            50% {
+                transform: scale(1.1);
+            }
+        }
+    </style>
+</head>
+
+<body class="flex flex-col items-center justify-center p-4 min-h-screen">
+
+    <div id="rules-container" class="bg-white p-6 md:p-8 rounded-2xl shadow-xl max-w-4xl w-full text-center">
+        <h1 class="text-3xl md:text-4xl font-extrabold text-slate-800 mb-4">How to Play</h1>
+        <p class="text-lg text-slate-600 mb-6">Welcome to the Word Search Game! Find all the hidden words from the list to
+            complete each level.</p>
+        <div class="prose max-w-none text-left mx-auto mb-8">
+            <ul class="list-disc list-inside space-y-2 text-slate-700">
+                <li>The words can be hidden in any direction: **horizontally, vertically, or diagonally**.</li>
+                <li>They can also be spelled **forwards or backward**.</li>
+                <li>To select a word, click on the **first and last letters** of the word you have found. You can also drag to select a continuous path.</li>
+                <li>Click the **Check Word** button to see if your selection is correct.</li>
+                <li>If you get stuck, use the **Hint** button. But be careful, using a hint will **deduct points** from your score! The deduction amount increases with each level.</li>
+                <li>You have **5 minutes** to complete each level.</li>
+            </ul>
+        </div>
+        <button id="start-game-btn"
+            class="w-full py-3 px-6 bg-green-600 hover:bg-green-700 text-white font-bold text-lg rounded-full shadow-lg transition-all duration-300 transform hover:scale-105">
+            START
+        </button>
+    </div>
+
+    <div id="game-container" class="bg-white p-6 md:p-8 rounded-2xl shadow-xl max-w-4xl w-full hidden">
+        <h1 class="text-3xl md:text-4xl font-extrabold text-center text-slate-800 mb-2">Word Search</h1>
+        <p class="text-center text-slate-500 mb-6">Find all the hidden words!</p>
+        <div class="grid md:grid-cols-3 gap-6">
+            <div class="md:col-span-2">
+                <!-- Game Stats -->
+                <div class="flex justify-between items-center mb-4">
+                    <div class="flex items-center space-x-2">
+                        <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5"
+                            stroke="currentColor" class="w-6 h-6 text-orange-500">
+                            <path stroke-linecap="round" stroke-linejoin="round"
+                                d="M3.75 3.75v4.5m0-4.5h4.5m-4.5 0L9 9M3.75 20.25v-4.5m0 4.5h4.5m-4.5 0L9 15M20.25 3.75h-4.5m4.5 0v4.5m0-4.5L15 9m5.25 11.25h-4.5m4.5 0v-4.5m0 4.5L15 15" />
+                        </svg>
+                        <span class="text-xl font-bold text-slate-700">Level: <span id="current-level">1</span></span>
+                    </div>
+                    <div class="flex items-center space-x-2">
+                        <svg xmlns="http://www.w3.00000000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5"
+                            stroke="currentColor" class="w-6 h-6 text-indigo-500">
+                            <path stroke-linecap="round" stroke-linejoin="round"
+                                d="M12 6v6h4.5m4.5 0a9 9 0 1 1-18 0 9 9 0 0 1 18 0Z" />
+                        </svg>
+                        <span id="timer" class="text-xl font-bold text-slate-700">300</span>
+                    </div>
+                    <div class="flex items-center space-x-2">
+                        <svg xmlns="http://www.w3.00000000/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5"
+                            stroke="currentColor" class="w-6 h-6 text-yellow-500">
+                            <path stroke-linecap="round" stroke-linejoin="round"
+                                d="M11.48 3.499a.562.562 0 0 1 1.04 0l2.123 5.179 5.518.442c.499.04.701.663.321.988l-4.27 3.692 1.278 5.462a.562.562 0 0 1-.83 0l-4.73-2.825L3.3 19.397a.562.562 0 0 1-.83-.695l1.278-5.462-4.27-3.692a.562.562 0 0 1 .32-.988l5.518-.442 2.123-5.18Z" />
+                        </svg>
+                        <span id="score-points" class="text-xl font-bold text-slate-700">0</span>
+                    </div>
+                    <div class="flex items-center space-x-2">
+                        <svg xmlns="http://www.w3.00000000/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5"
+                            stroke="currentColor" class="w-6 h-6 text-indigo-500">
+                            <path stroke-linecap="round" stroke-linejoin="round"
+                                d="M9 12.75 11.25 15 15 9.75M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0Z" />
+                        </svg>
+                        <span id="found-count" class="text-xl font-bold text-slate-700">0</span>
+                    </div>
+                </div>
+
+                <!-- Word Search Grid -->
+                <div id="game-grid" class="game-grid w-full aspect-square bg-slate-100 rounded-lg p-2 shadow-inner">
+                    <!-- Grid cells will be generated here by JavaScript -->
+                </div>
+            </div>
+
+            <!-- Word List -->
+            <div class="bg-slate-100 p-4 rounded-lg shadow-inner flex flex-col h-full">
+                <h2 class="text-2xl font-bold text-center text-slate-700 mb-4">Word List</h2>
+                <ul id="word-list" class="space-y-2 text-lg text-slate-600 flex-grow overflow-y-auto">
+                    <!-- Word items will be generated here -->
+                </ul>
+            </div>
+        </div>
+
+        <div class="flex flex-col sm:flex-row space-y-4 sm:space-y-0 sm:space-x-4 mt-6">
+            <button id="check-word-btn"
+                class="w-full py-3 px-6 bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-lg rounded-full shadow-lg transition-all duration-300 transform hover:scale-105">
+                Check Word
+            </button>
+            <button id="clear-selection-btn"
+                class="w-full py-3 px-6 bg-gray-400 hover:bg-gray-500 text-white font-bold text-lg rounded-full shadow-lg transition-all duration-300 transform hover:scale-105">
+                Clear Selection
+            </button>
+            <button id="hint-btn"
+                class="w-full py-3 px-6 bg-yellow-500 hover:bg-yellow-600 text-white font-bold text-lg rounded-full shadow-lg transition-all duration-300 transform hover:scale-105 flex items-center justify-center space-x-2">
+                <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor" class="w-6 h-6">
+                    <path
+                        d="M12 1.5a.75.75 0 0 1 .75.75V3a.75.75 0 0 1-1.5 0V2.25A.75.75 0 0 1 12 1.5ZM15.586 2.414a.75.75 0 0 1 1.06 0l.919.919a.75.75 0 0 1-1.06 1.06l-.919-.919a.75.75 0 0 1 0-1.061ZM20.25 7.5a.75.75 0 0 1 0 1.5h-1.5a.75.75 0 0 1 0-1.5h1.5ZM17.667 14.852a3 3 0 0 1-5.833 1.047 3 3 0 0 1-5.833-1.047.75.75 0 0 0-.964.845 4.5 4.5 0 0 0 8.761 1.54c.48-.962 1.133-1.782 1.944-2.457h.001A.75.75 0 0 0 17.667 14.852ZM12 4.5a.75.75 0 0 1 .75.75v1.5a.75.75 0 0 1-1.5 0v-1.5A.75.75 0 0 1 12 4.5ZM7.146 2.414a.75.75 0 0 1 0 1.06l-.919.919a.75.75 0 0 1-1.06-1.06l.919-.919a.75.75 0 0 1 1.06 0Zm-.919 5.086h-1.5a.75.75 0 0 1 0-1.5h1.5a.75.75 0 0 1 0 1.5ZM12 10.5a1.5 1.5 0 1 1-3 0 1.5 1.5 0 0 1 3 0ZM12 12a.75.75 0 0 1-.75.75h-1.5a.75.75 0 0 1 0-1.5h1.5A.75.75 0 0 1 12 12Zm2.25 6a2.25 2.25 0 1 1 0 4.5 2.25 2.25 0 0 1 0-4.5Z" />
+                </svg>
+                <span>Hint</span>
+            </button>
+        </div>
+    </div>
+
+    <!-- Game Over/Win Modal -->
+    <div id="game-modal" class="modal">
+        <div class="bg-white p-8 rounded-xl shadow-2xl text-center max-w-sm w-full transform transition-all scale-95 opacity-0 duration-300"
+            id="modal-content">
+            <h3 id="modal-title" class="text-3xl font-extrabold text-slate-800 mb-2"></h3>
+            <p id="modal-message" class="text-lg text-slate-600 mb-4"></p>
+            <button id="modal-action-btn"
+                class="w-full py-3 px-6 bg-indigo-600 hover:bg-indigo-700 text-white font-bold rounded-full shadow-lg transition-all duration-300"></button>
+        </div>
+    </div>
+
+
+    <script>
+        document.addEventListener('DOMContentLoaded', () => {
+
+            const GRID_SIZE = 15;
+            const LEVELS = [
+                {
+                    level: 1,
+                    words: ["GENETICS", "BIOLOGY", "PHYSICS", "ECOLOGY", "SCIENCE"]
+                },
+                {
+                    level: 2,
+                    words: ["ALGORITHM", "COMPUTER", "PROGRAM", "NETWORK", "SOFTWARE", "HARDWARE", "INTERNET", "BINARY"]
+                },
+                {
+                    level: 3,
+                    words: ["ASTRONOMY", "SATELLITE", "TELESCOPE", "UNIVERSE", "CONSTELLATION", "GALAXIES", "NEBULA", "PLANET", "COSMOS", "METEOR", "COMET", "ORBIT"]
+                },
+                {
+                    level: 4,
+                    words: ["CYBERNETICS", "ROBOTICS", "AUTOMATION", "ARTIFICIAL", "INTELLIGENCE", "COMPUTING", "SIMULATION", "ENGINEERING", "ELECTRONICS", "TELEMETRY", "NANOTECH", "TECHNOLOGY", "SYNTHESIS", "DIGITAL", "VIRTUAL", "RESEARCH"]
+                },
+                {
+                    level: 5,
+                    words: ["HYDROGEN", "OXYGEN", "NITROGEN", "CARBON", "HELIUM", "FLUORINE", "CHLORINE", "MANGANESE", "ZINC", "POTASSIUM", "SODIUM", "MAGNESIUM", "CALCIUM", "LITHIUM", "BERYLLIUM", "BORON", "PHOSPHORUS", "SULFUR", "ALUMINUM", "SILICON"]
+                }
+            ];
+            const TIMER_DURATION = 300; // seconds
+            const HINT_DEDUCTIONS = {
+                1: 7,
+                2: 10,
+                3: 15,
+                4: 20,
+                5: 25
+            };
+
+            let grid = [];
+            let foundWords = new Set();
+            let wordLocations = {};
+            let timer = TIMER_DURATION;
+            let timerInterval;
+            let isGameActive = false;
+            let selectedCells = [];
+            let score = 0;
+            let currentLevel = 0;
+
+            const rulesContainer = document.getElementById('rules-container');
+            const gameContainer = document.getElementById('game-container');
+            const startGameBtn = document.getElementById('start-game-btn');
+            const gameGridEl = document.getElementById('game-grid');
+            const wordListEl = document.getElementById('word-list');
+            const timerEl = document.getElementById('timer');
+            const foundCountEl = document.getElementById('found-count');
+            const scorePointsEl = document.getElementById('score-points');
+            const currentLevelEl = document.getElementById('current-level');
+            const checkWordBtn = document.getElementById('check-word-btn');
+            const clearSelectionBtn = document.getElementById('clear-selection-btn');
+            const hintBtn = document.getElementById('hint-btn');
+            const gameModal = document.getElementById('game-modal');
+            const modalContent = document.getElementById('modal-content');
+            const modalTitle = document.getElementById('modal-title');
+            const modalMessage = document.getElementById('modal-message');
+            const modalActionBtn = document.getElementById('modal-action-btn');
+
+            function initializeGame() {
+                const wordsForLevel = LEVELS[currentLevel].words;
+                wordLocations = {};
+                grid = generateGrid(wordsForLevel);
+                foundWords = new Set();
+                timer = TIMER_DURATION;
+                isGameActive = true;
+                selectedCells = [];
+                renderGrid();
+                renderWordList(wordsForLevel);
+                updateStats();
+                startTimer();
+                modalContent.classList.remove('scale-100', 'opacity-100');
+                modalContent.classList.add('scale-95', 'opacity-0');
+                gameModal.style.display = 'none';
+            }
+
+            function generateGrid(words) {
+                const newGrid = Array.from({ length: GRID_SIZE }, () =>
+                    Array(GRID_SIZE).fill(null)
+                );
+                // Sort words by length to place longer words first
+                const sortedWords = words.slice().sort((a, b) => b.length - a.length);
+                for (const word of sortedWords) {
+                    placeWord(word, newGrid);
+                }
+                fillEmptyCells(newGrid);
+                return newGrid;
+            }
+
+            function placeWord(word, newGrid) {
+                const directions = [
+                    [0, 1], // Horizontal Right
+                    [1, 0], // Vertical Down
+                    [1, 1], // Diagonal Down-Right
+                    [1, -1], // Diagonal Down-Left
+                    [0, -1], // Horizontal Left
+                    [-1, 0], // Vertical Up
+                    [-1, -1], // Diagonal Up-Left
+                    [-1, 1] // Diagonal Up-Right
+                ];
+                const shuffledDirections = directions.sort(() => 0.5 - Math.random());
+                for (const [dr, dc] of shuffledDirections) {
+                    const startCoords = findRandomValidPosition(word, dr, dc, newGrid);
+                    if (startCoords) {
+                        const [row, col] = startCoords;
+                        const wordPath = [];
+                        for (let i = 0; i < word.length; i++) {
+                            const newRow = row + i * dr;
+                            const newCol = col + i * dc;
+                            newGrid[newRow][newCol] = word[i];
+                            wordPath.push({ row: newRow, col: newCol });
+                        }
+                        wordLocations[word] = wordPath;
+                        return true;
+                    }
+                }
+                return false;
+            }
+
+            function findRandomValidPosition(word, dr, dc, newGrid) {
+                const maxAttempts = 1000;
+                for (let i = 0; i < maxAttempts; i++) {
+                    const startRow = Math.floor(Math.random() * GRID_SIZE);
+                    const startCol = Math.floor(Math.random() * GRID_SIZE);
+                    let isValid = true;
+
+                    for (let j = 0; j < word.length; j++) {
+                        const newRow = startRow + j * dr;
+                        const newCol = startCol + j * dc;
+
+                        if (newRow < 0 || newRow >= GRID_SIZE || newCol < 0 || newCol >= GRID_SIZE) {
+                            isValid = false;
+                            break;
+                        }
+
+                        const existingChar = newGrid[newRow][newCol];
+                        if (existingChar !== null && existingChar !== word[j]) {
+                            isValid = false;
+                            break;
+                        }
+                    }
+
+                    if (isValid) {
+                        return [startRow, startCol];
+                    }
+                }
+                return null;
+            }
+
+            function fillEmptyCells(newGrid) {
+                for (let r = 0; r < GRID_SIZE; r++) {
+                    for (let c = 0; c < GRID_SIZE; c++) {
+                        if (newGrid[r][c] === null) {
+                            newGrid[r][c] = String.fromCharCode(65 + Math.floor(Math.random() * 26));
+                        }
+                    }
+                }
+            }
+
+            function renderGrid() {
+                gameGridEl.innerHTML = '';
+                for (let r = 0; r < GRID_SIZE; r++) {
+                    for (let c = 0; c < GRID_SIZE; c++) {
+                        const cell = document.createElement('div');
+                        cell.className = 'grid-cell';
+                        cell.dataset.row = r;
+                        cell.dataset.col = c;
+                        cell.innerHTML = `<span class="grid-cell-content">${grid[r][c]}</span>`;
+                        gameGridEl.appendChild(cell);
+                    }
+                }
+            }
+
+            function renderWordList(words) {
+                wordListEl.innerHTML = '';
+                words.forEach(word => {
+                    const li = document.createElement('li');
+                    li.textContent = word;
+                    li.id = `word-${word}`;
+                    li.className = 'word-item';
+                    wordListEl.appendChild(li);
+                });
+            }
+
+            function updateStats() {
+                foundCountEl.textContent = foundWords.size;
+                scorePointsEl.textContent = score;
+                currentLevelEl.textContent = LEVELS[currentLevel].level;
+            }
+
+            function startTimer() {
+                clearInterval(timerInterval);
+                timerInterval = setInterval(() => {
+                    if (timer > 0) {
+                        timer--;
+                        timerEl.textContent = timer;
+                    } else {
+                        endGame(false);
+                    }
+                }, 1000);
+            }
+
+            function endGame(win) {
+                isGameActive = false;
+                clearInterval(timerInterval);
+                if (win) {
+                    if (currentLevel < LEVELS.length - 1) {
+                        score += Math.floor(timer / 10); // Bonus for remaining time
+                        showModal('Level Complete!', `You finished Level ${LEVELS[currentLevel].level}! Your score is now: ${score} points.`, 'Next Level');
+                        modalActionBtn.onclick = () => {
+                            currentLevel++;
+                            initializeGame();
+                        };
+                    } else {
+                        score += Math.floor(timer / 10);
+                        showModal('Congratulations!', `You have completed all levels! Your final score is: ${score} points.`, 'Play Again');
+                        modalActionBtn.onclick = () => {
+                            currentLevel = 0;
+                            score = 0;
+                            initializeGame();
+                        };
+                    }
+                } else {
+                    showModal('Time\'s Up!', `Your final score is: ${score} points.`, 'Play Again');
+                    modalActionBtn.onclick = () => {
+                        currentLevel = 0;
+                        score = 0;
+                        initializeGame();
+                    };
+                }
+            }
+
+            function showModal(title, message, buttonText) {
+                modalTitle.textContent = title;
+                modalMessage.textContent = message;
+                modalActionBtn.textContent = buttonText;
+                gameModal.style.display = 'flex';
+                // Trigger transition
+                setTimeout(() => {
+                    modalContent.classList.remove('scale-95', 'opacity-0');
+                    modalContent.classList.add('scale-100', 'opacity-100');
+                }, 10);
+            }
+
+            // --- Game Logic ---
+            function getPath(cells) {
+                if (cells.length < 2) return [];
+                cells.sort((a, b) => {
+                    if (a.row !== b.row) return a.row - b.row;
+                    return a.col - b.col;
+                });
+                const [startCell, ...restCells] = cells;
+                const path = [startCell];
+                let currentRow = startCell.row;
+                let currentCol = startCell.col;
+                const dx = restCells[0].col - startCell.col;
+                const dy = restCells[0].row - startCell.row;
+                const adx = Math.abs(dx);
+                const ady = Math.abs(dy);
+                if (adx !== 0 && ady !== 0 && adx !== ady) return [];
+                const stepX = dx === 0 ? 0 : dx / adx;
+                const stepY = dy === 0 ? 0 : dy / ady;
+                for (let i = 0; i < restCells.length; i++) {
+                    const nextRow = currentRow + stepY;
+                    const nextCol = currentCol + stepX;
+                    if (nextRow === restCells[i].row && nextCol === restCells[i].col) {
+                        path.push(restCells[i]);
+                        currentRow = nextRow;
+                        currentCol = nextCol;
+                    } else {
+                        return [];
+                    }
+                }
+                return path;
+            }
+
+            function checkWord() {
+                const markedCells = Array.from(gameGridEl.querySelectorAll('.marked'));
+                if (markedCells.length === 0) return;
+                const cellCoords = markedCells.map(cell => ({
+                    row: parseInt(cell.dataset.row),
+                    col: parseInt(cell.dataset.col)
+                }));
+                const path = getPath(cellCoords);
+                if (path.length === markedCells.length && path.length > 1) {
+                    const word = path.map(c => grid[c.row][c.col]).join('');
+                    const reversedWord = word.split('').reverse().join('');
+                    const wordsForLevel = LEVELS[currentLevel].words;
+                    if (wordsForLevel.includes(word) || wordsForLevel.includes(reversedWord)) {
+                        const foundWord = wordsForLevel.includes(word) ? word : reversedWord;
+                        if (!foundWords.has(foundWord)) {
+                            foundWords.add(foundWord);
+                            document.getElementById(`word-${foundWord}`).classList.add('found-word');
+                            markedCells.forEach(cell => {
+                                cell.classList.remove('marked');
+                                cell.classList.add('found');
+                            });
+                            score += 15; // Updated scoring
+                            updateStats();
+                            if (foundWords.size === wordsForLevel.length) {
+                                endGame(true);
+                            }
+                            return;
+                        }
+                    }
+                }
+                clearSelection();
+            }
+
+            function clearSelection() {
+                const markedCells = gameGridEl.querySelectorAll('.marked');
+                markedCells.forEach(cell => cell.classList.remove('marked'));
+            }
+
+            function useHint() {
+                // Find an unfound word
+                const wordsForLevel = LEVELS[currentLevel].words;
+                const unfoundWords = wordsForLevel.filter(word => !foundWords.has(word));
+                if (unfoundWords.length === 0) {
+                    return; // No hints available
+                }
+
+                // Choose a random unfound word
+                const wordToHint = unfoundWords[Math.floor(Math.random() * unfoundWords.length)];
+                const path = wordLocations[wordToHint];
+
+                // Check if the word path needs to be reversed
+                let isReversed = false;
+                const firstChar = grid[path[0].row][path[0].col];
+                if (firstChar !== wordToHint[0]) {
+                    isReversed = true;
+                }
+
+                // Get the coordinates of the first letter
+                const firstLetterCoords = isReversed ? path[path.length - 1] : path[0];
+                const cellEl = gameGridEl.querySelector(`[data-row='${firstLetterCoords.row}'][data-col='${firstLetterCoords.col}']`);
+
+                if (cellEl) {
+                    // Apply a hint class for visual feedback
+                    cellEl.classList.add('hint-revealed');
+                    setTimeout(() => {
+                        cellEl.classList.remove('hint-revealed');
+                    }, 3000); // Remove the animation after 3 seconds
+
+                    // Deduct score for the hint based on the current level
+                    const deduction = HINT_DEDUCTIONS[LEVELS[currentLevel].level];
+                    score -= deduction;
+                    updateStats();
+                }
+            }
+
+            // --- Event Listeners ---
+            gameGridEl.addEventListener('click', (e) => {
+                if (!isGameActive) return;
+                const cell = e.target.closest('.grid-cell');
+                if (!cell || cell.classList.contains('found')) return;
+                cell.classList.toggle('marked');
+            });
+
+            checkWordBtn.addEventListener('click', checkWord);
+            clearSelectionBtn.addEventListener('click', clearSelection);
+            hintBtn.addEventListener('click', useHint);
+
+            startGameBtn.addEventListener('click', () => {
+                rulesContainer.classList.add('hidden');
+                gameContainer.classList.remove('hidden');
+                initializeGame();
+            });
+
+        });
+    </script>
+</body>
+
+</html>

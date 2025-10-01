@@ -1,0 +1,577 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>TIKKI-TIKKA</title>
+    <!-- Using Inter font via Google Fonts -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&display=swap" rel="stylesheet">
+    <style>
+        /* Base Styling */
+        body {
+            font-family: 'Inter', sans-serif;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            margin: 0;
+            background-color: #1a1a2e; /* Deep blue background */
+            color: #ffffff;
+            overflow: hidden;
+            padding: 20px;
+        }
+
+        .game-container {
+            padding: 30px;
+            border-radius: 16px;
+            background-color: #0f3460; /* Container background */
+            box-shadow: 0 10px 40px rgba(0, 0, 0, 0.6);
+            text-align: center;
+            max-width: 90vw;
+            width: 380px;
+        }
+
+        h1 {
+            font-size: 2.5rem;
+            margin-bottom: 25px;
+            font-weight: 700;
+        }
+
+        /* View Management */
+        .view {
+            display: none;
+            animation: fadeIn 0.4s ease-out;
+        }
+        .view.active {
+            display: block;
+        }
+
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        /* Menu Specific Styling */
+        #howToPlayTitle {
+            font-style: italic;
+            font-size: 16px; /* 16px font size */
+            color: #000080; /* Dark Blue */
+            margin-bottom: 20px;
+            font-weight: 700;
+            text-transform: uppercase;
+        }
+
+        .how-to-play-content {
+            text-align: left;
+            margin-bottom: 30px;
+            line-height: 1.6;
+            background-color: #1a3c63;
+            padding: 15px;
+            border-radius: 8px;
+            box-shadow: inset 0 0 10px rgba(0, 0, 0, 0.4);
+            font-size: 0.95rem;
+        }
+
+        .how-to-play-content strong {
+            color: #ffcc00; /* Highlight important text */
+        }
+
+        /* Button Styling for Menu/Levels/Back */
+        .main-button {
+            padding: 12px 25px;
+            font-size: 1.1rem;
+            font-weight: 600;
+            border: none;
+            border-radius: 10px;
+            color: white;
+            cursor: pointer;
+            transition: background-color 0.2s, transform 0.1s, box-shadow 0.2s;
+            width: 100%;
+            margin-bottom: 15px;
+            text-transform: uppercase;
+        }
+
+        /* Navy Start Button */
+        #startButton {
+            background-color: #000080;
+            box-shadow: 0 4px 10px rgba(0, 0, 128, 0.4);
+        }
+
+        #startButton:hover {
+            background-color: #000066;
+            transform: translateY(-2px);
+            box-shadow: 0 6px 15px rgba(0, 0, 128, 0.6);
+        }
+
+        /* Level Buttons */
+        .level-button.easy { background-color: #27c499; }
+        .level-button.medium { background-color: #ffcc00; color: #1a1a2e; }
+        .level-button.hard { background-color: #e94560; }
+
+        .level-button:hover {
+            filter: brightness(1.1);
+            transform: translateY(-2px);
+            box-shadow: 0 4px 15px rgba(255, 255, 255, 0.2);
+        }
+
+        /* Control Buttons (Reset/Back) */
+        .control-button {
+            background-color: #3e5c76;
+            box-shadow: 0 4px 10px rgba(0, 0, 0, 0.2);
+            margin-top: 10px;
+        }
+        .control-button:hover {
+            background-color: #2e4a60;
+            transform: translateY(-2px);
+            box-shadow: 0 6px 15px rgba(0, 0, 0, 0.4);
+        }
+
+        /* Game Board Styling */
+        .board {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            grid-template-rows: repeat(3, 1fr);
+            gap: 8px;
+            margin: 25px auto;
+            width: 300px;
+            height: 300px;
+        }
+
+        .cell {
+            background-color: #16213e;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            font-size: 3.5rem;
+            font-weight: bold;
+            cursor: pointer;
+            border-radius: 10px;
+            transition: background-color 0.2s, transform 0.1s;
+            user-select: none;
+            line-height: 1;
+            aspect-ratio: 1 / 1;
+        }
+
+        .cell:not([data-value]):hover {
+            background-color: #3e5c76;
+            transform: scale(1.03);
+        }
+
+        .cell.X { color: #e94560; } /* Reddish color for Player (X) */
+        .cell.O { color: #53a8b6; } /* Cyan color for Opponent (O) */
+
+        .cell.win {
+            background-color: #27c499; /* Green for winning cells */
+            color: #1a1a2e;
+            box-shadow: 0 0 20px #27c499;
+        }
+
+        #status {
+            font-size: 1.5rem;
+            margin-bottom: 20px;
+            font-weight: 600;
+            min-height: 30px;
+        }
+
+        /* Responsive adjustment */
+        @media (max-width: 400px) {
+            .board {
+                width: 80vw;
+                height: 80vw;
+                max-width: 300px;
+                max-height: 300px;
+            }
+            .cell {
+                font-size: 3rem;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="game-container">
+        <!-- 1. Main Menu View -->
+        <div id="menuView" class="view active">
+            <div id="howToPlayTitle">***TIKKI-TIKKA***</div>
+            <h1>The Classic Grid Game</h1>
+            <div class="how-to-play-content">
+                <p>Welcome to TIKKI-TIKKA! The goal is simple: be the first to get three of your marks in a row (horizontally, vertically, or diagonally).</p>
+                <p>You are always **X** and go first. Your opponent is **O**. Choose a level of challenge and try to beat the grid!</p>
+            </div>
+            <button id="startButton" class="main-button">Start Playing</button>
+        </div>
+
+        <!-- 2. Level Selection View -->
+        <div id="levelsView" class="view">
+            <h1>Select Your Challenge</h1>
+            <button id="easyLevel" class="main-button level-button easy" data-level="easy">Easy (Random Moves)</button>
+            <button id="mediumLevel" class="main-button level-button medium" data-level="medium">Medium (Blocks Wins)</button>
+            <button id="hardLevel" class="main-button level-button hard" data-level="hard">Hard (Unbeatable)</button>
+            <button id="backToMenuLevels" class="main-button control-button">Back to Menu</button>
+        </div>
+
+        <!-- 3. Game Board View -->
+        <div id="gameView" class="view">
+            <h1>TIKKI-TIKKA</h1>
+            <div id="status">Player X's turn</div>
+            <div class="board" id="board">
+                <!-- Cells generated by JavaScript -->
+            </div>
+            <button id="resetButton" class="main-button control-button">New Game</button>
+            <button id="backToMenuGame" class="main-button control-button">Back to Menu</button>
+        </div>
+    </div>
+
+    <script>
+        // --- Game State Variables ---
+        const boardElement = document.getElementById('board');
+        const statusElement = document.getElementById('status');
+        let gameBoard = ['', '', '', '', '', '', '', '', ''];
+        let currentPlayer = 'X'; // Player is always 'X'
+        const opponentPlayer = 'O'; // Computer/Opponent is always 'O'
+        let isGameActive = false;
+        let selectedDifficulty = null; // 'easy', 'medium', 'hard'
+
+        const WINNING_CONDITIONS = [
+            [0, 1, 2], [3, 4, 5], [6, 7, 8],
+            [0, 3, 6], [1, 4, 7], [2, 5, 8],
+            [0, 4, 8], [2, 4, 6]
+        ];
+
+        // --- View Management ---
+
+        const views = {
+            menu: document.getElementById('menuView'),
+            levels: document.getElementById('levelsView'),
+            game: document.getElementById('gameView')
+        };
+
+        /**
+         * Switches the active view displayed to the user.
+         * @param {string} viewName - The name of the view ('menu', 'levels', 'game').
+         */
+        function showView(viewName) {
+            Object.keys(views).forEach(key => {
+                views[key].classList.remove('active');
+            });
+            views[viewName].classList.add('active');
+        }
+
+        // --- AI Helper Functions ---
+
+        /**
+         * Returns an array of indices for all empty cells on a given board.
+         * @param {Array<string>} board - The 9-element game board array.
+         * @returns {Array<number>}
+         */
+        function getAvailableMoves(board) {
+            return board.map((val, index) => val === '' ? index : null).filter(val => val !== null);
+        }
+
+        /**
+         * Checks if a specific player has won on the given board state.
+         * @param {Array<string>} board - The 9-element game board array.
+         * @param {string} player - The player to check ('X' or 'O').
+         * @returns {Array<number> | false} - Returns the winning condition array or false.
+         */
+        function checkWin(board, player) {
+            for (let i = 0; i < WINNING_CONDITIONS.length; i++) {
+                const [a, b, c] = WINNING_CONDITIONS[i];
+                if (board[a] === player && board[b] === player && board[c] === player) {
+                    return [a, b, c];
+                }
+            }
+            return false;
+        }
+
+        // --- AI Difficulty Implementations ---
+
+        /**
+         * Difficulty: Easy (Random move)
+         */
+        function easyMove(board) {
+            const moves = getAvailableMoves(board);
+            if (moves.length > 0) {
+                const randomIndex = Math.floor(Math.random() * moves.length);
+                return moves[randomIndex];
+            }
+            return null;
+        }
+
+        /**
+         * Difficulty: Medium (Win/Block/Random)
+         */
+        function mediumMove(board) {
+            const moves = getAvailableMoves(board);
+
+            // 1. Check for winning move for 'O' (Opponent)
+            for (const move of moves) {
+                const tempBoard = [...board];
+                tempBoard[move] = opponentPlayer;
+                if (checkWin(tempBoard, opponentPlayer)) {
+                    return move;
+                }
+            }
+
+            // 2. Check for winning move for 'X' (Player) and block it
+            for (const move of moves) {
+                const tempBoard = [...board];
+                tempBoard[move] = currentPlayer;
+                if (checkWin(tempBoard, currentPlayer)) {
+                    return move;
+                }
+            }
+
+            // 3. Take the center spot if available
+            if (board[4] === '') {
+                return 4;
+            }
+
+            // 4. Otherwise, play an easy/random move
+            return easyMove(board);
+        }
+
+        /**
+         * Difficulty: Hard (Minimax Algorithm)
+         */
+        function hardMove(board) {
+            const { index } = minimax(board, opponentPlayer);
+            return index;
+        }
+
+        /**
+         * Minimax scoring function.
+         * @param {Array<string>} newBoard - The board state.
+         * @param {string} player - The current player making the move in the simulation.
+         * @returns {{score: number, index: (number|null)}}
+         */
+        function minimax(newBoard, player) {
+            const availableSpots = getAvailableMoves(newBoard);
+
+            // Check for terminal states (Win, Loss, Draw)
+            if (checkWin(newBoard, currentPlayer)) {
+                return { score: -10 }; // 'X' win is bad for 'O'
+            } else if (checkWin(newBoard, opponentPlayer)) {
+                return { score: 10 }; // 'O' win is good for 'O'
+            } else if (availableSpots.length === 0) {
+                return { score: 0 }; // Draw
+            }
+
+            const moves = [];
+
+            for (let i = 0; i < availableSpots.length; i++) {
+                const move = {};
+                move.index = availableSpots[i];
+
+                // Set the spot
+                newBoard[availableSpots[i]] = player;
+
+                // Recursively call minimax
+                if (player === opponentPlayer) {
+                    const result = minimax(newBoard, currentPlayer); // Switch to 'X' (maximizing player)
+                    move.score = result.score;
+                } else {
+                    const result = minimax(newBoard, opponentPlayer); // Switch to 'O' (minimizing player)
+                    move.score = result.score;
+                }
+
+                // Reset the spot (backtracking)
+                newBoard[availableSpots[i]] = '';
+                moves.push(move);
+            }
+
+            // Find the best move for the current player in the simulation
+            let bestMove = null;
+            let bestScore;
+
+            if (player === opponentPlayer) {
+                // Opponent ('O') is the maximizing player
+                bestScore = -Infinity;
+                for (let i = 0; i < moves.length; i++) {
+                    if (moves[i].score > bestScore) {
+                        bestScore = moves[i].score;
+                        bestMove = i;
+                    }
+                }
+            } else {
+                // Player ('X') is the minimizing player
+                bestScore = Infinity;
+                for (let i = 0; i < moves.length; i++) {
+                    if (moves[i].score < bestScore) {
+                        bestScore = moves[i].score;
+                        bestMove = i;
+                    }
+                }
+            }
+
+            return moves[bestMove];
+        }
+
+        // --- Game Logic ---
+
+        /**
+         * Renders the initial 3x3 grid cells and attaches listeners.
+         */
+        function renderBoard() {
+            boardElement.innerHTML = '';
+            for (let i = 0; i < 9; i++) {
+                const cell = document.createElement('div');
+                cell.classList.add('cell');
+                cell.setAttribute('data-index', i);
+                cell.addEventListener('click', handleCellClick);
+                boardElement.appendChild(cell);
+            }
+        }
+
+        /**
+         * Checks for win/draw and updates the game status.
+         * @returns {boolean} True if the game is over, false otherwise.
+         */
+        function checkGameStatus() {
+            const winnerCells = checkWin(gameBoard, currentPlayer);
+
+            if (winnerCells) {
+                isGameActive = false;
+                statusElement.textContent = `Player ${currentPlayer} Wins! 🎉`;
+                winnerCells.forEach(index => {
+                    const cell = boardElement.querySelector(`[data-index="${index}"]`);
+                    if (cell) cell.classList.add('win');
+                });
+                return true;
+            }
+
+            // Check for a draw
+            if (!gameBoard.includes('')) {
+                isGameActive = false;
+                statusElement.textContent = 'Game is a Draw! 🤝';
+                return true;
+            }
+
+            return false;
+        }
+
+        /**
+         * Executes the opponent's move based on the selected difficulty.
+         */
+        function executeOpponentMove() {
+            if (!isGameActive) return;
+
+            statusElement.textContent = 'Opponent is thinking...';
+
+            setTimeout(() => {
+                let moveIndex = null;
+                switch (selectedDifficulty) {
+                    case 'easy':
+                        moveIndex = easyMove(gameBoard);
+                        break;
+                    case 'medium':
+                        moveIndex = mediumMove(gameBoard);
+                        break;
+                    case 'hard':
+                        moveIndex = hardMove(gameBoard);
+                        break;
+                }
+
+                if (moveIndex !== null) {
+                    // Apply move to state and UI
+                    gameBoard[moveIndex] = opponentPlayer;
+                    const cell = boardElement.querySelector(`[data-index="${moveIndex}"]`);
+                    cell.textContent = opponentPlayer;
+                    cell.classList.add(opponentPlayer);
+                    cell.setAttribute('data-value', opponentPlayer);
+
+                    // Check status after opponent's move
+                    if (!checkGameStatus()) {
+                        // Switch back to player 'X'
+                        currentPlayer = 'X';
+                        statusElement.textContent = `Player ${currentPlayer}'s turn`;
+                    }
+                }
+            }, 500); // Small delay for visual effect
+        }
+
+        /**
+         * Handles the click event on a game cell (Player 'X' move).
+         * @param {Event} event The click event object.
+         */
+        function handleCellClick(event) {
+            if (!isGameActive || currentPlayer !== 'X') return;
+
+            const clickedCell = event.target;
+            const clickedCellIndex = parseInt(clickedCell.getAttribute('data-index'));
+
+            // If the cell is already played or the game is not active, do nothing
+            if (gameBoard[clickedCellIndex] !== '') {
+                return;
+            }
+
+            // 1. Player move (X)
+            gameBoard[clickedCellIndex] = currentPlayer;
+            clickedCell.textContent = currentPlayer;
+            clickedCell.classList.add(currentPlayer);
+            clickedCell.setAttribute('data-value', currentPlayer);
+
+            // 2. Check status
+            if (checkGameStatus()) {
+                return;
+            }
+
+            // 3. Switch to opponent and execute move
+            currentPlayer = 'O';
+            executeOpponentMove();
+        }
+
+        /**
+         * Resets the game to its initial state for a new round.
+         */
+        function resetGame() {
+            gameBoard = ['', '', '', '', '', '', '', '', ''];
+            currentPlayer = 'X';
+            isGameActive = true;
+            statusElement.textContent = `Player X's turn`;
+
+            const cells = boardElement.querySelectorAll('.cell');
+            cells.forEach(cell => {
+                cell.textContent = '';
+                cell.classList.remove('X', 'O', 'win');
+                cell.removeAttribute('data-value');
+            });
+        }
+
+        // --- Event Handlers & Initialization ---
+
+        // Start Button
+        document.getElementById('startButton').addEventListener('click', () => {
+            showView('levels');
+        });
+
+        // Level Selection Buttons
+        document.getElementById('levelsView').querySelectorAll('.level-button').forEach(button => {
+            button.addEventListener('click', (event) => {
+                selectedDifficulty = event.target.getAttribute('data-level');
+                showView('game');
+                resetGame(); // Start the game immediately
+            });
+        });
+
+        // Back to Menu Buttons
+        document.getElementById('backToMenuLevels').addEventListener('click', () => {
+            showView('menu');
+        });
+
+        document.getElementById('backToMenuGame').addEventListener('click', () => {
+            isGameActive = false; // Stop any ongoing game or AI processing
+            showView('menu');
+        });
+
+        // New Game/Reset Button
+        document.getElementById('resetButton').addEventListener('click', resetGame);
+
+        // Initial setup
+        window.onload = () => {
+            renderBoard(); // Create the board cells once
+            showView('menu'); // Start at the menu screen
+        };
+
+    </script>
+</body>
+</html>

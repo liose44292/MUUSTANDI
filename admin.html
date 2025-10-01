@@ -1,0 +1,94 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Game Hub Admin</title>
+<style>
+  body { font-family: Arial, sans-serif; padding: 20px; }
+  h1 { color: #d9534f; }
+  table { width: 100%; border-collapse: collapse; margin-top: 20px; }
+  th, td { padding: 10px; border: 1px solid #ccc; text-align: left; }
+  th { background: #f2f2f2; }
+  button { padding: 5px 10px; margin: 2px; cursor: pointer; border: none; border-radius: 4px; }
+  .reset { background: #d9534f; color: white; }
+  .kick { background: #f0ad4e; color: white; }
+</style>
+</head>
+<body>
+
+<h1>🎮 Game Hub Admin Panel</h1>
+<p>Manage leaderboard and players</p>
+
+<button class="reset" onclick="resetAll()">Reset All Scores</button>
+
+<table>
+  <thead>
+    <tr>
+      <th>Rank</th>
+      <th>Player</th>
+      <th>Score</th>
+      <th>Actions</th>
+    </tr>
+  </thead>
+  <tbody id="leaderboard"></tbody>
+</table>
+
+<!-- Firebase -->
+<script src="https://www.gstatic.com/firebasejs/9.22.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/9.22.2/firebase-database-compat.js"></script>
+
+<script>
+// 🔧 Paste SAME Firebase config here
+const firebaseConfig = {
+  apiKey: "AIzaSyC05l922lab4UNC3hnEiaBCbsfS-Nkrkbs",
+  authDomain: "muustandi-house-55e31.firebaseapp.com",
+  databaseURL: "https://muustandi-house-55e31-default-rtdb.firebaseio.com",
+  projectId: "muustandi-house-55e31",
+  storageBucket: "muustandi-house-55e31.firebasestorage.app",
+  messagingSenderId: "77849843359",
+  appId: "1:77849843359:web:25f8b7eb38a2a8970434aa",
+  measurementId: "G-14ME1NBCG4"
+};
+firebase.initializeApp(firebaseConfig);
+const db = firebase.database();
+
+// Listen for leaderboard
+function loadLeaderboard() {
+  db.ref("scores").on("value", snapshot => {
+    let data = snapshot.val() || {};
+    let sorted = Object.entries(data).sort((a,b)=>b[1]-a[1]);
+    let html = sorted.map(([name,score],i)=>`
+      <tr>
+        <td>${i+1}</td>
+        <td>${name}</td>
+        <td>${score}</td>
+        <td>
+          <button class="kick" onclick="removePlayer('${name}')">Remove</button>
+        </td>
+      </tr>
+    `).join("");
+    document.getElementById("leaderboard").innerHTML = html || "<tr><td colspan='4'>No scores yet.</td></tr>";
+  });
+}
+
+// Reset all scores
+function resetAll() {
+  if (confirm("Reset ALL scores?")) {
+    db.ref("scores").remove();
+    alert("All scores have been reset.");
+  }
+}
+
+// Remove a single player
+function removePlayer(name) {
+  if (confirm("Remove " + name + " from leaderboard?")) {
+    db.ref("scores/" + name).remove();
+    alert(name + " has been removed.");
+  }
+}
+
+loadLeaderboard();
+</script>
+</body>
+</html>

@@ -1,0 +1,755 @@
+ <!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Hungry Bear</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;700&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+            background: #e2e8f0;
+        }
+        .grid-container {
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            grid-template-rows: repeat(5, 1fr);
+            gap: 0.5rem;
+            aspect-ratio: 4 / 5;
+        }
+        .grid-cell {
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            font-size: 1.5rem;
+            font-weight: bold;
+            border-radius: 0.5rem;
+            cursor: pointer;
+            transition: background-color 0.2s ease, transform 0.1s ease;
+            box-shadow: inset 0 2px 4px rgba(0,0,0,0.06);
+            user-select: none;
+            touch-action: none;
+            position: relative;
+        }
+        .spin-machine-container {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+        }
+        .spin-display {
+            width: 80px;
+            height: 80px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            background-color: #e5e7eb;
+            border: 4px solid #9ca3af;
+            border-radius: 50%;
+            font-size: 3rem;
+            box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1);
+            margin-bottom: 1rem;
+            cursor: default;
+        }
+        .spin-button {
+            transition: transform 0.2s ease, box-shadow 0.2s ease;
+        }
+        .spin-button:hover:not(:disabled) {
+            transform: translateY(-2px);
+            box-shadow: 0 4px 6px rgba(0,0,0,0.1);
+        }
+        .spin-button:disabled {
+            cursor: not-allowed;
+            opacity: 0.6;
+        }
+        #bear {
+            position: absolute;
+            font-size: 2.5rem;
+            transition: top 0.4s ease, left 0.4s ease;
+            z-index: 10;
+        }
+        .tool-tab {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            flex-1;
+            padding: 0.75rem;
+            border-radius: 0.5rem;
+            background-color: #d1d5db; /* Initial grey */
+            box-shadow: 0 2px 4px rgba(0, 0, 0, 0.05);
+            transition: all 0.2s ease;
+            position: relative;
+            cursor: pointer;
+        }
+        .tool-tab.disabled {
+            cursor: not-allowed;
+            opacity: 0.5;
+        }
+        .tool-tab-emoji {
+            font-size: 2.5rem;
+            line-height: 1;
+        }
+        .tool-count {
+            position: absolute;
+            top: -5px;
+            right: -5px;
+            background-color: #ef4444;
+            color: white;
+            font-size: 0.75rem;
+            font-weight: bold;
+            padding: 0.1rem 0.5rem;
+            border-radius: 9999px;
+            display: none;
+        }
+    </style>
+</head>
+<body class="bg-slate-200 flex flex-col items-center justify-center min-h-screen p-4">
+
+    <!-- Rules Page (Initially Visible) -->
+    <div id="rules-page" class="bg-white p-8 md:p-12 rounded-2xl shadow-xl max-w-sm w-full text-center">
+        <h1 class="text-3xl font-extrabold text-slate-800 mb-4">How to Play Hungry Bear</h1>
+        <p class="text-xl font-medium text-slate-500 mb-6">Help the hungry bear get to the honey!</p>
+        <div class="text-left text-slate-700 space-y-4">
+            <p>1. **Spin the Wheel:** Click the `Spin` button to get a random tool. The tools you can get depend on the level you're playing.</p>
+            <p>2. **Use Your Tools:** Once you have a tool, click the corresponding tab to use it.</p>
+            <ul class="list-disc list-inside space-y-2 pl-4">
+                <li><strong class="font-bold">🖐️ Move:</strong> Moves the bear one step forward on its path.</li>
+                <li><strong class="font-bold">💦 Water:</strong> Clears a single fire in the bear's path.</li>
+                <li><strong class="font-bold">🧯 Extinguisher:</strong> Clears up to two fires in the bear's path.</li>
+                <li><strong class="font-bold">⛏️ Pickaxe:</strong> (Level 4 only) Removes a tricky log.</li>
+            </ul>
+            <p>3. **Clear the Path:** The bear can only move to a clear space. If you hit a fire or a log, the bear gets scared and returns to the start!</p>
+            <p>4. **Watch Out!** Fires you clear will reignite after 7 seconds, so be quick! In Level 3, new fires will also randomly appear.</p>
+        </div>
+        <button id="start-game-btn" class="w-full mt-8 py-4 px-6 bg-green-500 hover:bg-green-600 text-white font-bold text-lg rounded-full shadow-lg transition-all duration-300 transform hover:scale-105">
+            START
+        </button>
+    </div>
+
+    <!-- Level Selection Screen (initially hidden) -->
+    <div id="level-select-screen" class="bg-white p-8 md:p-12 rounded-2xl shadow-xl max-w-sm w-full text-center" style="display: none;">
+        <h1 class="text-3xl font-extrabold text-slate-800 mb-2">Hungry Bear</h1>
+        <p class="text-xl font-medium text-slate-500 mb-6">Select a Level</p>
+        <div class="space-y-4">
+            <button onclick="startLevel(1)" class="w-full py-4 px-6 bg-blue-500 hover:bg-blue-600 text-white font-bold text-lg rounded-full shadow-lg transition-all duration-300 transform hover:scale-105">
+                Level 1: The Original
+            </button>
+            <button onclick="startLevel(2)" class="w-full py-4 px-6 bg-blue-500 hover:bg-blue-600 text-white font-bold text-lg rounded-full shadow-lg transition-all duration-300 transform hover:scale-105">
+                Level 2: The Branching Path
+            </button>
+            <button onclick="startLevel(3)" class="w-full py-4 px-6 bg-blue-500 hover:bg-blue-600 text-white font-bold text-lg rounded-full shadow-lg transition-all duration-300 transform hover:scale-105">
+                Level 3: The Erupting Forest
+            </button>
+            <button onclick="startLevel(4)" class="w-full py-4 px-6 bg-blue-500 hover:bg-blue-600 text-white font-bold text-lg rounded-full shadow-lg transition-all duration-300 transform hover:scale-105">
+                Level 4: The New Obstacle
+            </button>
+        </div>
+    </div>
+
+    <!-- Main Game Screen (initially hidden) -->
+    <div id="game-screen" class="bg-white p-6 md:p-8 rounded-2xl shadow-xl max-w-sm w-full relative" style="display: none;">
+        <!-- Back Button -->
+        <button id="back-btn" class="absolute top-4 left-4 p-2 rounded-full bg-slate-300 hover:bg-slate-400 transition-colors duration-200">
+            ⬅️
+        </button>
+
+        <h1 class="text-3xl font-extrabold text-center text-slate-800 mb-0">Hungry Bear</h1>
+        <p class="text-center italic text-slate-400 mb-4" id="level-title">Level 1: The Original</p>
+        <div class="flex justify-between items-center mb-4 text-center">
+            <div class="flex-1">
+                <p class="text-xs text-slate-500">Time</p>
+                <p id="countdown" class="text-xl font-bold text-slate-800">200</p>
+            </div>
+            <div class="flex-1">
+                <p class="text-xs text-slate-500">Score</p>
+                <p id="score" class="text-xl font-bold text-slate-800">0</p>
+            </div>
+        </div>
+        <p class="text-center text-slate-500 mb-6" id="message-box">Click Start to begin!</p>
+
+        <!-- Spin Machine -->
+        <div class="spin-machine-container mb-6">
+            <div id="spin-display" class="spin-display"></div>
+            <button id="spin-btn" class="spin-button w-full py-3 px-6 bg-blue-500 hover:bg-blue-600 text-white font-bold text-lg rounded-full shadow-lg transition-all duration-300 transform hover:scale-105">
+                Spin
+            </button>
+        </div>
+        
+        <!-- Tool Tabs -->
+        <div id="tool-tabs-container" class="flex justify-between space-x-2 sm:space-x-4 mb-6">
+            <div id="water-tab" class="tool-tab" data-tool="water">
+                <span class="tool-tab-emoji">💦</span>
+                <span class="tool-count">0</span>
+            </div>
+            <div id="extinguisher-tab" class="tool-tab" data-tool="extinguisher">
+                <span class="tool-tab-emoji">🧯</span>
+                <span class="tool-count">0</span>
+            </div>
+            <div id="move-tab" class="tool-tab" data-tool="move">
+                <span class="tool-tab-emoji">🖐️</span>
+                <span class="tool-count">0</span>
+            </div>
+            <div id="pickaxe-tab" class="tool-tab" data-tool="pickaxe" style="display: none;">
+                <span class="tool-tab-emoji">⛏️</span>
+                <span class="tool-count">0</span>
+            </div>
+        </div>
+
+        <!-- The Bear character, positioned absolutely to move above the grid -->
+        <span id="bear" class="absolute top-0 left-0">🐻</span>
+
+        <!-- Game Grid -->
+        <div id="game-grid" class="grid-container bg-slate-100 rounded-lg p-2 shadow-inner">
+            <!-- Cells will be generated by JavaScript -->
+        </div>
+
+        <!-- Start/Reset Button -->
+        <button id="start-btn" class="w-full mt-6 py-3 px-6 bg-green-500 hover:bg-green-600 text-white font-bold text-lg rounded-full shadow-lg transition-all duration-300 transform hover:scale-105">
+            Start Game
+        </button>
+    </div>
+
+    <script>
+        document.addEventListener('DOMContentLoaded', () => {
+            const GRID_SIZE_ROWS = 5;
+            const GRID_SIZE_COLS = 4;
+            let grid = [];
+            let toolInventory = {};
+            let bearPath = [];
+            let pathIndex = 0;
+            let gameStarted = false;
+            let timerInterval;
+            let timeRemaining = 0;
+            let fireSpawnInterval;
+            let currentLevel = 0;
+            const reigniteTimeouts = {};
+
+            const rulesPage = document.getElementById('rules-page');
+            const levelSelectScreen = document.getElementById('level-select-screen');
+            const gameScreen = document.getElementById('game-screen');
+            const gridContainer = document.getElementById('game-grid');
+            const bearElement = document.getElementById('bear');
+            const startGameBtn = document.getElementById('start-game-btn');
+            const startButton = document.getElementById('start-btn');
+            const spinButton = document.getElementById('spin-btn');
+            const spinDisplay = document.getElementById('spin-display');
+            const messageBox = document.getElementById('message-box');
+            const toolTabsContainer = document.getElementById('tool-tabs-container');
+            const countdownDisplay = document.getElementById('countdown');
+            const scoreDisplay = document.getElementById('score');
+            const levelTitle = document.getElementById('level-title');
+            const backButton = document.getElementById('back-btn');
+
+            const toolMap = {
+                'water': '💦',
+                'extinguisher': '🧯',
+                'move': '🖐️',
+                'pickaxe': '⛏️'
+            };
+
+            const levelConfigs = {
+                1: {
+                    title: "Level 1: The Original",
+                    time: 200,
+                    path: [
+                        { row: 0, col: 0 }, { row: 0, col: 1 }, { row: 0, col: 2 }, { row: 0, col: 3 },
+                        { row: 1, col: 3 }, { row: 1, col: 2 }, { row: 1, col: 1 }, { row: 1, col: 0 },
+                        { row: 2, col: 0 }, { row: 2, col: 1 }, { row: 2, col: 2 }, { row: 2, col: 3 },
+                        { row: 3, col: 3 }, { row: 3, col: 2 }, { row: 3, col: 1 }, { row: 3, col: 0 },
+                        { row: 4, col: 0 }, { row: 4, col: 1 }, { row: 4, col: 2 }, { row: 4, col: 3 }
+                    ],
+                    initialGrid: () => {
+                        const newGrid = Array.from({ length: GRID_SIZE_ROWS }, () => Array(GRID_SIZE_COLS).fill('🔥'));
+                        newGrid[0][0] = 'grass';
+                        newGrid[GRID_SIZE_ROWS - 1][GRID_SIZE_COLS - 1] = '🍯';
+                        return newGrid;
+                    },
+                    spinOdds: { 'move': 45, 'water': 35, 'extinguisher': 20 },
+                    special: null
+                },
+                2: {
+                    title: "Level 2: The Branching Path",
+                    time: 180,
+                    path: [
+                        { row: 0, col: 0 }, { row: 0, col: 1 }, { row: 0, col: 2 }, { row: 0, col: 3 },
+                        { row: 1, col: 3 }, { row: 1, col: 2 }, { row: 1, col: 1 }, { row: 1, col: 0 },
+                        { row: 2, col: 0 }, { row: 2, col: 1 }, { row: 2, col: 2 }, { row: 2, col: 3 },
+                        { row: 3, col: 3 }, { row: 3, col: 2 }, { row: 3, col: 1 }, { row: 3, col: 0 },
+                        { row: 4, col: 0 }, { row: 4, col: 1 }, { row: 4, col: 2 }, { row: 4, col: 3 }
+                    ],
+                    initialGrid: () => {
+                        const newGrid = Array.from({ length: GRID_SIZE_ROWS }, () => Array(GRID_SIZE_COLS).fill('🔥'));
+                        newGrid[0][0] = 'grass';
+                        newGrid[GRID_SIZE_ROWS - 1][GRID_SIZE_COLS - 1] = '🍯';
+                        return newGrid;
+                    },
+                    spinOdds: { 'move': 45, 'water': 35, 'extinguisher': 20 },
+                    special: 'branching'
+                },
+                3: {
+                    title: "Level 3: The Erupting Forest",
+                    time: 150,
+                    path: [
+                        { row: 0, col: 0 }, { row: 0, col: 1 }, { row: 0, col: 2 }, { row: 0, col: 3 },
+                        { row: 1, col: 3 }, { row: 1, col: 2 }, { row: 1, col: 1 }, { row: 1, col: 0 },
+                        { row: 2, col: 0 }, { row: 2, col: 1 }, { row: 2, col: 2 }, { row: 2, col: 3 },
+                        { row: 3, col: 3 }, { row: 3, col: 2 }, { row: 3, col: 1 }, { row: 3, col: 0 },
+                        { row: 4, col: 0 }, { row: 4, col: 1 }, { row: 4, col: 2 }, { row: 4, col: 3 }
+                    ],
+                    initialGrid: () => {
+                        const newGrid = Array.from({ length: GRID_SIZE_ROWS }, () => Array(GRID_SIZE_COLS).fill('🔥'));
+                        newGrid[0][0] = 'grass';
+                        newGrid[GRID_SIZE_ROWS - 1][GRID_SIZE_COLS - 1] = '🍯';
+                        return newGrid;
+                    },
+                    spinOdds: { 'move': 45, 'water': 35, 'extinguisher': 20 },
+                    special: 'erupting'
+                },
+                4: {
+                    title: "Level 4: The New Obstacle",
+                    time: 200,
+                    path: [
+                        { row: 0, col: 0 }, { row: 0, col: 1 }, { row: 0, col: 2 }, { row: 0, col: 3 },
+                        { row: 1, col: 3 }, { row: 1, col: 2 }, { row: 1, col: 1 }, { row: 1, col: 0 },
+                        { row: 2, col: 0 }, { row: 2, col: 1 }, { row: 2, col: 2 }, { row: 2, col: 3 },
+                        { row: 3, col: 3 }, { row: 3, col: 2 }, { row: 3, col: 1 }, { row: 3, col: 0 },
+                        { row: 4, col: 0 }, { row: 4, col: 1 }, { row: 4, col: 2 }, { row: 4, col: 3 }
+                    ],
+                    initialGrid: () => {
+                        const newGrid = Array.from({ length: GRID_SIZE_ROWS }, () => Array(GRID_SIZE_COLS).fill('🔥'));
+                        newGrid[0][0] = 'grass';
+                        newGrid[4][3] = '🍯';
+                        // Keep logs even if not on the new path
+                        newGrid[1][1] = '🪵';
+                        newGrid[3][1] = '🪵';
+                        return newGrid;
+                    },
+                    spinOdds: { 'move': 40, 'water': 30, 'extinguisher': 25, 'pickaxe': 5 },
+                    special: 'pickaxe'
+                }
+            };
+
+            function showLevelSelect() {
+                rulesPage.style.display = 'none';
+                levelSelectScreen.style.display = 'block';
+                gameScreen.style.display = 'none';
+            }
+
+            window.startLevel = (levelNumber) => {
+                const config = levelConfigs[levelNumber];
+                if (!config) return;
+
+                currentLevel = levelNumber;
+                levelSelectScreen.style.display = 'none';
+                gameScreen.style.display = 'block';
+                levelTitle.textContent = config.title;
+
+                initializeGame();
+            };
+
+            function initializeGame() {
+                const config = levelConfigs[currentLevel];
+                grid = config.initialGrid();
+                
+                toolInventory = {
+                    'water': 0,
+                    'extinguisher': 0,
+                    'move': 0,
+                    'pickaxe': 0
+                };
+                
+                document.getElementById('pickaxe-tab').style.display = (currentLevel === 4) ? 'flex' : 'none';
+
+                bearPath = config.path ? config.path : [];
+                pathIndex = 0;
+                gameStarted = false;
+                timeRemaining = config.time;
+                clearInterval(timerInterval);
+                clearInterval(fireSpawnInterval);
+
+                for (const timeoutId in reigniteTimeouts) {
+                    clearTimeout(reigniteTimeouts[timeoutId]);
+                }
+
+                renderGrid();
+                updateBearPosition();
+                updateToolTabs();
+                spinButton.disabled = true;
+                spinDisplay.textContent = '';
+                startButton.textContent = 'Start Game';
+                startButton.disabled = false;
+                messageBox.textContent = 'Click Start to begin!';
+                countdownDisplay.textContent = timeRemaining;
+                scoreDisplay.textContent = 0;
+            }
+
+            function startGame() {
+                if (gameStarted) return;
+                gameStarted = true;
+                startButton.textContent = 'Reset Game';
+                spinButton.disabled = false;
+                messageBox.textContent = 'Clear the path for the bear!';
+
+                if (currentLevel === 3) {
+                    fireSpawnInterval = setInterval(spawnRandomFire, 15000);
+                }
+
+                renderGrid();
+                startCountdown();
+            }
+
+            function startCountdown() {
+                timerInterval = setInterval(() => {
+                    timeRemaining--;
+                    countdownDisplay.textContent = timeRemaining;
+
+                    if (timeRemaining <= 0) {
+                        clearInterval(timerInterval);
+                        clearInterval(fireSpawnInterval);
+                        if (!checkWinCondition()) {
+                            endGame(-20);
+                        }
+                    }
+                }, 1000);
+            }
+
+            function checkWinCondition() {
+                return pathIndex >= bearPath.length - 1;
+            }
+
+            function endGame(finalScore) {
+                gameStarted = false;
+                spinButton.disabled = true;
+                startButton.disabled = false;
+                startButton.textContent = 'Play Again';
+                messageBox.textContent = finalScore > 0 ? `You won! Score: ${finalScore}` : `Time's up! Score: ${finalScore}`;
+                scoreDisplay.textContent = finalScore;
+                clearInterval(timerInterval);
+                clearInterval(fireSpawnInterval);
+
+                for (const timeoutId in reigniteTimeouts) {
+                    clearTimeout(reigniteTimeouts[timeoutId]);
+                }
+            }
+
+            function renderGrid() {
+                gridContainer.innerHTML = '';
+                for (let r = 0; r < GRID_SIZE_ROWS; r++) {
+                    for (let c = 0; c < GRID_SIZE_COLS; c++) {
+                        const cell = document.createElement('div');
+                        cell.className = `grid-cell`;
+                        cell.dataset.row = r;
+                        cell.dataset.col = c;
+                        updateCellContent(cell, grid[r][c]);
+                        gridContainer.appendChild(cell);
+                    }
+                }
+            }
+
+            function updateCellContent(cell, content) {
+                cell.textContent = '';
+                cell.style.backgroundColor = '';
+                cell.style.color = '';
+                cell.style.cursor = 'pointer';
+
+                switch (content) {
+                    case '_':
+                        cell.innerHTML = '<div class="absolute bottom-2 w-2/3 h-1 bg-slate-400 rounded-full"></div>';
+                        cell.style.backgroundColor = '#f8fafc';
+                        break;
+                    case 'grass':
+                        cell.innerHTML = '<div class="absolute bottom-2 w-2/3 h-1 bg-green-500 rounded-full"></div>';
+                        cell.style.backgroundColor = '#86efac';
+                        cell.style.cursor = 'default';
+                        break;
+                    case '💦':
+                        cell.textContent = '💦';
+                        cell.style.backgroundColor = '#bfdbfe';
+                        cell.style.color = '#1d4ed8';
+                        break;
+                    case '🔥':
+                        cell.textContent = '🔥';
+                        cell.style.backgroundColor = '#fca5a5';
+                        cell.style.color = '#b91c1c';
+                        break;
+                    case '🍯':
+                        cell.innerHTML = '<div class="absolute bottom-2 w-2/3 h-1 bg-slate-400 rounded-full"></div><span class="absolute text-2xl">🍯</span>';
+                        cell.style.backgroundColor = '#d2b48c';
+                        cell.style.cursor = 'default';
+                        break;
+                    case '🪵':
+                        cell.textContent = '🪵';
+                        cell.style.backgroundColor = '#b5651d';
+                        cell.style.color = '#4a2500';
+                        cell.style.cursor = 'default';
+                        break;
+                }
+            }
+            
+            function handleSpin() {
+                if (!gameStarted) return;
+                spinButton.disabled = true;
+
+                const weightedTools = [];
+                const odds = levelConfigs[currentLevel].spinOdds;
+                for (const tool in odds) {
+                    for (let i = 0; i < odds[tool]; i++) {
+                        weightedTools.push(tool);
+                    }
+                }
+
+                let spinCount = 0;
+                const spinInterval = setInterval(() => {
+                    const randomTool = weightedTools[Math.floor(Math.random() * weightedTools.length)];
+                    spinDisplay.textContent = toolMap[randomTool];
+                    spinCount++;
+
+                    if (spinCount > 10) {
+                        clearInterval(spinInterval);
+                        const finalTool = weightedTools[Math.floor(Math.random() * weightedTools.length)];
+                        spinDisplay.textContent = toolMap[finalTool];
+                        toolInventory[finalTool]++;
+                        updateToolTabs();
+                        messageBox.textContent = `You got a ${finalTool} tool!`;
+                        spinButton.disabled = false;
+                    }
+                }, 100);
+            }
+
+            function updateToolTabs() {
+                document.querySelectorAll('.tool-tab').forEach(tab => {
+                    const tool = tab.dataset.tool;
+                    const count = toolInventory[tool];
+                    const countElement = tab.querySelector('.tool-count');
+
+                    tab.style.backgroundColor = '#d1d5db';
+                    if (count > 0) {
+                        countElement.textContent = count;
+                        countElement.style.display = 'block';
+
+                        switch (tool) {
+                            case 'water':
+                                tab.style.backgroundColor = '#bfdbfe';
+                                break;
+                            case 'extinguisher':
+                                tab.style.backgroundColor = '#e5e7eb';
+                                break;
+                            case 'move':
+                                tab.style.backgroundColor = '#c7d2fe';
+                                break;
+                            case 'pickaxe':
+                                tab.style.backgroundColor = '#9ca3af';
+                                break;
+                        }
+                        tab.classList.remove('disabled');
+                    } else {
+                        countElement.style.display = 'none';
+                        tab.classList.add('disabled');
+                    }
+                });
+            }
+
+            function handleToolTabClick(event) {
+                if (!gameStarted) return;
+
+                const tab = event.target.closest('.tool-tab');
+                if (!tab || tab.classList.contains('disabled')) return;
+
+                const tool = tab.dataset.tool;
+                if (toolInventory[tool] <= 0) {
+                    messageBox.textContent = `You don't have a ${tool} tool! Spin to get one.`;
+                    return;
+                }
+
+                switch (tool) {
+                    case 'move':
+                        handleBearMovement();
+                        break;
+                    case 'water':
+                        handleWaterTool();
+                        break;
+                    case 'extinguisher':
+                        handleExtinguisherTool();
+                        break;
+                    case 'pickaxe':
+                        handlePickaxeTool();
+                        break;
+                }
+            }
+            
+            function handleWaterTool() {
+                const fireIndex = bearPath.slice(pathIndex).findIndex(pos => grid[pos.row][pos.col] === '🔥');
+                if (fireIndex !== -1) {
+                    const targetPos = bearPath[pathIndex + fireIndex];
+                    const cellId = `${targetPos.row}-${targetPos.col}`;
+
+                    if (reigniteTimeouts[cellId]) {
+                        clearTimeout(reigniteTimeouts[cellId]);
+                        delete reigniteTimeouts[cellId];
+                    }
+
+                    grid[targetPos.row][targetPos.col] = '_';
+                    updateCellContent(document.querySelector(`[data-row="${targetPos.row}"][data-col="${targetPos.col}"]`), '_');
+                    toolInventory.water--;
+                    updateToolTabs();
+                    messageBox.textContent = 'Water used!';
+
+                    reigniteTimeouts[cellId] = setTimeout(() => {
+                        if (gameStarted) {
+                            grid[targetPos.row][targetPos.col] = '🔥';
+                            updateCellContent(document.querySelector(`[data-row="${targetPos.row}"][data-col="${targetPos.col}"]`), '🔥');
+                            const currentBearPos = bearPath[pathIndex];
+                            if (currentBearPos.row === targetPos.row && currentBearPos.col === targetPos.col) {
+                                messageBox.textContent = 'A fire reignited under the bear! Starting over.';
+                                pathIndex = 0;
+                                updateBearPosition();
+                            }
+                        }
+                        delete reigniteTimeouts[cellId];
+                    }, 7000);
+                } else {
+                    messageBox.textContent = 'No fires to use water on!';
+                }
+            }
+
+            function handleExtinguisherTool() {
+                let firesExtinguished = 0;
+                let pathToCheck = bearPath.slice(pathIndex);
+                
+                for (let i = 0; i < pathToCheck.length && firesExtinguished < 2; i++) {
+                    const pos = pathToCheck[i];
+                    if (grid[pos.row][pos.col] === '🔥') {
+                        const cellId = `${pos.row}-${pos.col}`;
+                        
+                        if (reigniteTimeouts[cellId]) {
+                            clearTimeout(reigniteTimeouts[cellId]);
+                            delete reigniteTimeouts[cellId];
+                        }
+
+                        grid[pos.row][pos.col] = '_';
+                        updateCellContent(document.querySelector(`[data-row="${pos.row}"][data-col="${pos.col}"]`), '_');
+                        firesExtinguished++;
+                        
+                        reigniteTimeouts[cellId] = setTimeout(() => {
+                            if (gameStarted) {
+                                grid[pos.row][pos.col] = '🔥';
+                                updateCellContent(document.querySelector(`[data-row="${pos.row}"][data-col="${pos.col}"]`), '🔥');
+                                const currentBearPos = bearPath[pathIndex];
+                                if (currentBearPos.row === pos.row && currentBearPos.col === pos.col) {
+                                    messageBox.textContent = 'A fire reignited under the bear! Starting over.';
+                                    pathIndex = 0;
+                                    updateBearPosition();
+                                }
+                            }
+                            delete reigniteTimeouts[cellId];
+                        }, 7000);
+                    }
+                }
+                
+                if (firesExtinguished > 0) {
+                    toolInventory.extinguisher--;
+                    updateToolTabs();
+                    messageBox.textContent = `Extinguisher used! ${firesExtinguished} fire(s) put out.`;
+                } else {
+                    messageBox.textContent = 'No fires to extinguish!';
+                }
+            }
+
+            function handlePickaxeTool() {
+                const logIndex = bearPath.slice(pathIndex).findIndex(pos => grid[pos.row][pos.col] === '🪵');
+                if (logIndex !== -1) {
+                    const targetPos = bearPath[pathIndex + logIndex];
+                    grid[targetPos.row][targetPos.col] = '_';
+                    updateCellContent(document.querySelector(`[data-row="${targetPos.row}"][data-col="${targetPos.col}"]`), '_');
+                    toolInventory.pickaxe--;
+                    updateToolTabs();
+                    messageBox.textContent = 'Pickaxe used! Log removed!';
+                } else {
+                    messageBox.textContent = 'No logs to break!';
+                }
+            }
+            
+            function handleBearMovement() {
+                if (pathIndex >= bearPath.length - 1) {
+                    endGame(timeRemaining);
+                    return;
+                }
+
+                const nextPosition = bearPath[pathIndex + 1];
+                let destinationContent = grid[nextPosition.row][nextPosition.col];
+                
+                if (destinationContent === '🔥' || destinationContent === '🪵') {
+                    messageBox.textContent = 'Oops! The bear hit an obstacle! Starting over.';
+                    pathIndex = 0;
+                    updateBearPosition();
+                } else {
+                    pathIndex++;
+                    updateBearPosition();
+                }
+                
+                toolInventory.move--;
+                updateToolTabs();
+
+                if (checkWinCondition()) {
+                    endGame(timeRemaining);
+                }
+            }
+
+            function updateBearPosition() {
+                const currentBearPos = bearPath[pathIndex];
+                const targetCell = gridContainer.querySelector(`[data-row="${currentBearPos.row}"][data-col="${currentBearPos.col}"]`);
+                if (targetCell) {
+                    const rect = targetCell.getBoundingClientRect();
+                    const containerRect = gameScreen.getBoundingClientRect();
+                    
+                    const offsetX = (rect.width - bearElement.offsetWidth) / 2;
+                    const offsetY = (rect.height - bearElement.offsetHeight) / 2;
+
+                    bearElement.style.top = `${rect.top - containerRect.top + offsetY}px`;
+                    bearElement.style.left = `${rect.left - containerRect.left + offsetX}px`;
+                }
+            }
+
+            function spawnRandomFire() {
+                const emptyCells = [];
+                for (let r = 0; r < GRID_SIZE_ROWS; r++) {
+                    for (let c = 0; c < GRID_SIZE_COLS; c++) {
+                        if (grid[r][c] === '_') {
+                            emptyCells.push({ row: r, col: c });
+                        }
+                    }
+                }
+                if (emptyCells.length > 0) {
+                    const randomCell = emptyCells[Math.floor(Math.random() * emptyCells.length)];
+                    grid[randomCell.row][randomCell.col] = '🔥';
+                    updateCellContent(document.querySelector(`[data-row="${randomCell.row}"][data-col="${randomCell.col}"]`), '🔥');
+                    const currentBearPos = bearPath[pathIndex];
+                    if (currentBearPos.row === randomCell.row && currentBearPos.col === randomCell.col) {
+                        messageBox.textContent = 'A new fire started under the bear! Starting over.';
+                        pathIndex = 0;
+                        updateBearPosition();
+                    }
+                }
+            }
+
+            spinButton.addEventListener('click', handleSpin);
+            toolTabsContainer.addEventListener('click', handleToolTabClick);
+            startButton.addEventListener('click', () => {
+                if (gameStarted) {
+                    window.location.reload();
+                } else {
+                    startGame();
+                }
+            });
+
+            startGameBtn.addEventListener('click', showLevelSelect);
+            backButton.addEventListener('click', () => {
+                gameScreen.style.display = 'none';
+                rulesPage.style.display = 'block';
+            });
+        });
+    </script>
+</body>
+</html>

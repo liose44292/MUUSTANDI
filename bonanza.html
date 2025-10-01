@@ -1,0 +1,614 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>BONANZA</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;700&display=swap');
+
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #0d1117;
+            color: #c9d1d9;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            margin: 0;
+            padding: 20px;
+            box-sizing: border-box;
+            flex-direction: column;
+            gap: 20px;
+        }
+
+        .page-container {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            width: 100%;
+            max-width: 600px;
+            text-align: center;
+        }
+
+        .game-title {
+            font-size: 2.5rem;
+            font-weight: 700;
+            text-align: center;
+            background: linear-gradient(90deg, #6ee7b7, #3b82f6);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            margin-bottom: 2rem;
+        }
+
+        .start-page {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            padding: 2rem;
+            background-color: #161b22;
+            border-radius: 12px;
+            box-shadow: 0 10px 20px rgba(0, 0, 0, 0.5), inset 0 0 10px rgba(255, 255, 255, 0.1);
+        }
+
+        .start-page h2 {
+            font-size: 1.5rem;
+            font-weight: bold;
+            color: #6ee7b7;
+            margin-bottom: 1rem;
+        }
+
+        .start-page p {
+            font-size: 1rem;
+            margin-bottom: 1rem;
+            line-height: 1.5;
+        }
+
+        .start-btn {
+            background-color: #22c55e;
+            color: white;
+            padding: 15px 30px;
+            border-radius: 8px;
+            font-size: 1.25rem;
+            font-weight: bold;
+            cursor: pointer;
+            border: none;
+            box-shadow: 0 5px 15px rgba(34, 197, 94, 0.4);
+            transition: transform 0.2s ease, box-shadow 0.2s ease;
+            margin-top: 2rem;
+        }
+
+        .start-btn:hover {
+            transform: translateY(-3px);
+            box-shadow: 0 8px 20px rgba(34, 197, 94, 0.6);
+        }
+
+        .start-btn:active {
+            transform: translateY(1px);
+            box-shadow: inset 0 2px 5px rgba(0, 0, 0, 0.2);
+        }
+
+        .game-page {
+            display: none;
+            flex-direction: column;
+            align-items: center;
+            gap: 20px;
+            width: 100%;
+        }
+
+        .canvas-container {
+            position: relative;
+            background-color: #161b22;
+            border-radius: 12px;
+            box-shadow: 0 10px 20px rgba(0, 0, 0, 0.5), inset 0 0 10px rgba(255, 255, 255, 0.1);
+            overflow: hidden;
+            width: 100%;
+            padding-bottom: 150%;
+            position: relative;
+        }
+
+        canvas {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            display: block;
+        }
+
+        .game-info-panel {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            width: 100%;
+            padding: 1rem;
+            background-color: #161b22;
+            border-radius: 12px;
+            box-shadow: 0 4px 6px rgba(0, 0, 0, 0.3);
+        }
+
+        .btn {
+            background: linear-gradient(145deg, #1f2329, #292e34);
+            color: #c9d1d9;
+            padding: 10px 20px;
+            border-radius: 8px;
+            font-size: 1rem;
+            cursor: pointer;
+            border: none;
+            box-shadow: 5px 5px 10px #1c2024, -5px -5px 10px #2c3238;
+            transition: all 0.2s ease;
+        }
+
+        .btn:hover {
+            transform: translateY(-2px);
+            box-shadow: 7px 7px 15px #1c2024, -7px -7px 15px #2c3238;
+        }
+
+        .btn:active {
+            transform: translateY(1px);
+            box-shadow: inset 2px 2px 5px #1c2024, inset -2px -2px 5px #2c3238;
+        }
+
+        .message-box {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            background-color: rgba(0, 0, 0, 0.8);
+            border: 2px solid #3b82f6;
+            padding: 2rem 3rem;
+            border-radius: 12px;
+            text-align: center;
+            z-index: 100;
+            box-shadow: 0 0 20px rgba(59, 130, 246, 0.5);
+            backdrop-filter: blur(5px);
+            display: none;
+        }
+
+        .message-box h2 {
+            font-size: 2rem;
+            font-weight: bold;
+            color: #6ee7b7;
+            margin-bottom: 1rem;
+        }
+
+        .message-box p {
+            font-size: 1.2rem;
+            margin-bottom: 2rem;
+        }
+
+        .score-display, .lives-display {
+            font-size: 1.5rem;
+            font-weight: bold;
+            color: #6ee7b7;
+        }
+    </style>
+</head>
+<body>
+    <div class="page-container">
+        <h1 class="game-title">BONANZA</h1>
+        
+        <!-- Start Page -->
+        <div id="startPage" class="start-page">
+            <h2>How to Play</h2>
+            <p>Welcome to BONANZA! Your goal is to destroy all the bricks on the screen without losing your ball.</p>
+            <p>Use your mouse to move the bear paddle left and right to bounce the ball back up. You can also use the 'A' and 'D' keys to quickly slide the paddle.</p>
+            <p>Hitting gold and diamond bricks earns you points, while brown and black bricks do not. Avoid the bombs! Hitting them will cost you 20 points.</p>
+            <p>You have three lives. Lose them all, and it's game over!</p>
+            <button id="startBtn" class="start-btn">START</button>
+        </div>
+
+        <!-- Game Page -->
+        <div id="gamePage" class="game-page">
+            <div class="canvas-container">
+                <canvas id="gameCanvas"></canvas>
+                <div id="gameOverMessage" class="message-box">
+                    <h2 id="messageTitle">Game Over!</h2>
+                    <p id="messageText">The ball fell. Try again!</p>
+                    <button id="restartBtn" class="btn">Play Again</button>
+                </div>
+            </div>
+            <div class="game-info-panel">
+                <span id="scoreDisplay" class="score-display">Score: 0</span>
+                <span id="livesDisplay" class="lives-display">Lives: ❤️❤️❤️</span>
+                <span id="timerDisplay" class="score-display">Time: 100</span>
+                <button id="pauseBtn" class="btn">Pause</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const canvas = document.getElementById('gameCanvas');
+        const ctx = canvas.getContext('2d');
+        const pauseBtn = document.getElementById('pauseBtn');
+        const gameOverMessage = document.getElementById('gameOverMessage');
+        const restartBtn = document.getElementById('restartBtn');
+        const scoreDisplay = document.getElementById('scoreDisplay');
+        const livesDisplay = document.getElementById('livesDisplay');
+        const timerDisplay = document.getElementById('timerDisplay');
+        const startBtn = document.getElementById('startBtn');
+        const startPage = document.getElementById('startPage');
+        const gamePage = document.getElementById('gamePage');
+
+        let isRunning = false;
+        let bear;
+        let ball;
+        let bricks = [];
+        let animationFrameId;
+        let score = 0;
+        let lives = 3;
+        let countdown = 100;
+        let timerInterval;
+
+        const BEAR_WIDTH = 35;
+        const BEAR_HEIGHT = 25;
+        const BALL_RADIUS = 10;
+        const BALL_SPEED = 4;
+        const SLIDE_SPEED = 10;
+        const SLIDE_DURATION = 10; // in frames
+
+        let slideDirection = 0;
+        let slideCounter = 0;
+
+        // Brick types with their properties and distribution
+        const BRICK_DISTRIBUTION = [
+            { type: 'gold', emoji: '🥇', hits: 3, points: 50, count: 12 },
+            { type: 'diamond', emoji: '💎', hits: 5, points: 75, count: 15 },
+            { type: 'bomb', emoji: '💣', hits: 1, points: -20, count: 9 },
+            { type: 'bronze', emoji: '🥉', hits: 1, points: 20, count: 24 }
+        ];
+
+        function shuffleArray(array) {
+            for (let i = array.length - 1; i > 0; i--) {
+                const j = Math.floor(Math.random() * (i + 1));
+                [array[i], array[j]] = [array[j], array[i]];
+            }
+        }
+
+        function initGame() {
+            canvas.width = canvas.offsetWidth;
+            canvas.height = canvas.offsetHeight;
+            isRunning = true;
+            gameOverMessage.style.display = 'none';
+            score = 0;
+            lives = 3;
+            countdown = 100;
+            updateScoreDisplay();
+            updateLivesDisplay();
+            updateTimerDisplay();
+
+            bear = {
+                x: canvas.width / 2 - BEAR_WIDTH / 2,
+                y: canvas.height - BEAR_HEIGHT - 10,
+                width: BEAR_WIDTH,
+                height: BEAR_HEIGHT
+            };
+
+            ball = {
+                x: canvas.width / 2,
+                y: canvas.height - BEAR_HEIGHT - 10 - BALL_RADIUS,
+                vx: BALL_SPEED,
+                vy: -BALL_SPEED
+            };
+            
+            bricks = [];
+            const brickRows = 6;
+            const bricksPerRow = 10;
+            const brickPadding = 5;
+            const brickWidth = (canvas.width / bricksPerRow) - brickPadding;
+            const brickHeight = 20;
+            const brickTopOffset = 50;
+
+            let allBricks = [];
+            BRICK_DISTRIBUTION.forEach(brickType => {
+                for (let i = 0; i < brickType.count; i++) {
+                    allBricks.push({ ...brickType, currentHits: 0 });
+                }
+            });
+
+            shuffleArray(allBricks);
+
+            for (let row = 0; row < brickRows; row++) {
+                for (let col = 0; col < bricksPerRow; col++) {
+                    const brickIndex = row * bricksPerRow + col;
+                    const brickData = allBricks[brickIndex];
+                    bricks.push({
+                        x: col * (brickWidth + brickPadding) + brickPadding / 2,
+                        y: row * (brickHeight + brickPadding) + brickTopOffset,
+                        width: brickWidth,
+                        height: brickHeight,
+                        type: brickData.type,
+                        emoji: brickData.emoji,
+                        hitsNeeded: brickData.hits,
+                        currentHits: 0,
+                        points: brickData.points,
+                        isExploding: false
+                    });
+                }
+            }
+
+            // Add the new row of 10 black bricks
+            const blackBrickY = brickRows * (brickHeight + brickPadding) + brickTopOffset + 5;
+            for (let i = 0; i < bricksPerRow; i++) {
+                 bricks.push({
+                     x: i * (brickWidth + brickPadding) + brickPadding / 2,
+                     y: blackBrickY,
+                     width: brickWidth,
+                     height: brickHeight,
+                     type: 'black',
+                     emoji: '⬛',
+                     hitsNeeded: 1,
+                     currentHits: 0,
+                     points: 0,
+                     isExploding: false
+                 });
+            }
+
+            // Add the two new rows of brown bricks
+            const brownBrickY = blackBrickY + brickHeight + brickPadding + 5;
+            const brownBrickWidth = brickWidth;
+            const brownBrickHeight = brickHeight;
+
+            // Left side 3 bricks
+            for (let i = 0; i < 3; i++) {
+                bricks.push({
+                    x: i * (brownBrickWidth + brickPadding) + brickPadding / 2,
+                    y: brownBrickY,
+                    width: brownBrickWidth,
+                    height: brownBrickHeight,
+                    type: 'brown',
+                    emoji: '🟫',
+                    hitsNeeded: 1,
+                    currentHits: 0,
+                    points: 0,
+                    isExploding: false
+                });
+            }
+
+            // Right side 5 bricks
+            const rightStartX = (bricksPerRow - 5) * (brownBrickWidth + brickPadding) + brickPadding / 2;
+            for (let i = 0; i < 5; i++) {
+                bricks.push({
+                    x: rightStartX + i * (brownBrickWidth + brickPadding),
+                    y: brownBrickY,
+                    width: brownBrickWidth,
+                    height: brownBrickHeight,
+                    type: 'brown',
+                    emoji: '🟫',
+                    hitsNeeded: 1,
+                    currentHits: 0,
+                    points: 0,
+                    isExploding: false
+                });
+            }
+            
+            clearInterval(timerInterval);
+            timerInterval = setInterval(() => {
+                if (isRunning) {
+                    countdown--;
+                    updateTimerDisplay();
+                    if (countdown <= 0) {
+                        isRunning = false;
+                        showGameOver('Time\'s up!');
+                    }
+                }
+            }, 1000);
+
+            gameLoop();
+        }
+
+        function resetBallAndBear() {
+            ball.x = canvas.width / 2;
+            ball.y = canvas.height - BEAR_HEIGHT - 10 - BALL_RADIUS;
+            ball.vx = BALL_SPEED;
+            ball.vy = -BALL_SPEED;
+
+            bear.x = canvas.width / 2 - BEAR_WIDTH / 2;
+            bear.y = canvas.height - BEAR_HEIGHT - 10;
+        }
+
+        function drawBear() {
+            ctx.font = `${BEAR_WIDTH}px Arial`;
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'bottom';
+            ctx.fillText('🐻', bear.x + bear.width / 2, bear.y + bear.height);
+        }
+
+        function drawBall() {
+            ctx.beginPath();
+            ctx.arc(ball.x, ball.y, BALL_RADIUS, 0, Math.PI * 2);
+            ctx.fillStyle = '#6ee7b7';
+            ctx.fill();
+        }
+
+        function drawBricks() {
+            bricks.forEach(brick => {
+                if (brick.isExploding) {
+                    ctx.font = `${brick.height * 2}px Arial`;
+                    ctx.textAlign = 'center';
+                    ctx.textBaseline = 'middle';
+                    ctx.fillText('💥', brick.x + brick.width / 2, brick.y + brick.height / 2);
+                } else {
+                    ctx.font = `${brick.height - 5}px Arial`;
+                    ctx.textAlign = 'center';
+                    ctx.textBaseline = 'middle';
+                    ctx.fillText(brick.emoji, brick.x + brick.width / 2, brick.y + brick.height / 2);
+                    
+                    if (brick.hitsNeeded > 1 && brick.type !== 'bomb') {
+                        ctx.font = '10px Inter';
+                        ctx.fillStyle = '#ffffff';
+                        ctx.fillText(brick.hitsNeeded - brick.currentHits, brick.x + brick.width / 2, brick.y + brick.height + 5);
+                    }
+                }
+            });
+        }
+
+        function isColliding(ball, rect) {
+            // AABB collision detection
+            return ball.x + ball.vx + BALL_RADIUS > rect.x &&
+                   ball.x + ball.vx - BALL_RADIUS < rect.x + rect.width &&
+                   ball.y + ball.vy + BALL_RADIUS > rect.y &&
+                   ball.y + ball.vy - BALL_RADIUS < rect.y + rect.height;
+        }
+
+        function update() {
+            // Handle sliding
+            if (slideCounter > 0) {
+                bear.x += slideDirection * SLIDE_SPEED;
+                slideCounter--;
+            }
+
+            ball.x += ball.vx;
+            ball.y += ball.vy;
+
+            // Ball collision with walls
+            if (ball.x + BALL_RADIUS > canvas.width || ball.x - BALL_RADIUS < 0) {
+                ball.vx *= -1;
+            }
+            if (ball.y - BALL_RADIUS < 0) {
+                ball.vy *= -1;
+            }
+
+            // Ball collision with bear
+            if (ball.y + BALL_RADIUS > bear.y &&
+                ball.x > bear.x &&
+                ball.x < bear.x + bear.width) {
+                ball.vy *= -1;
+            }
+
+            // Collision with bricks
+            let hitBrickIndex = -1;
+            for (let i = 0; i < bricks.length; i++) {
+                const brick = bricks[i];
+                if (isColliding(ball, brick)) {
+                    hitBrickIndex = i;
+                    
+                    const prevBallX = ball.x - ball.vx;
+                    const prevBallY = ball.y - ball.vy;
+
+                    const topCollision = prevBallY + BALL_RADIUS <= brick.y && ball.y + BALL_RADIUS > brick.y;
+                    const bottomCollision = prevBallY - BALL_RADIUS >= brick.y + brick.height && ball.y - BALL_RADIUS < brick.y + brick.height;
+                    const leftCollision = prevBallX + BALL_RADIUS <= brick.x && ball.x + BALL_RADIUS > brick.x;
+                    const rightCollision = prevBallX - BALL_RADIUS >= brick.x + brick.width && ball.x - BALL_RADIUS < brick.x + brick.width;
+
+                    if (topCollision || bottomCollision) {
+                        ball.vy *= -1;
+                    } else if (leftCollision || rightCollision) {
+                        ball.vx *= -1;
+                    } else {
+                        ball.vx *= -1;
+                        ball.vy *= -1;
+                    }
+
+                    if (brick.type !== 'bomb') {
+                        brick.currentHits++;
+                    }
+                    
+                    if (brick.currentHits >= brick.hitsNeeded) {
+                        score += brick.points;
+                        updateScoreDisplay();
+                        bricks.splice(hitBrickIndex, 1);
+                    } else if (brick.type === 'bomb') {
+                        score += brick.points;
+                        updateScoreDisplay();
+                        brick.isExploding = true;
+                        setTimeout(() => {
+                            bricks.splice(hitBrickIndex, 1);
+                        }, 500);
+                    }
+                    break; 
+                }
+            }
+
+            // Check for game over or life loss
+            if (ball.y + BALL_RADIUS > canvas.height) {
+                lives--;
+                updateLivesDisplay();
+                if (lives <= 0) {
+                    isRunning = false;
+                    showGameOver('Game Over!');
+                } else {
+                    resetBallAndBear();
+                }
+            }
+        }
+
+        function updateScoreDisplay() {
+            scoreDisplay.textContent = `Score: ${score}`;
+        }
+
+        function updateLivesDisplay() {
+            livesDisplay.textContent = 'Lives: ' + '❤️'.repeat(lives);
+        }
+
+        function updateTimerDisplay() {
+            timerDisplay.textContent = `Time: ${countdown}`;
+        }
+
+        function gameLoop() {
+            if (isRunning) {
+                ctx.clearRect(0, 0, canvas.width, canvas.height);
+                drawBear();
+                drawBall();
+                drawBricks();
+                update();
+                animationFrameId = requestAnimationFrame(gameLoop);
+            }
+        }
+
+        function showGameOver(message) {
+            gameOverMessage.style.display = 'block';
+            document.getElementById('messageTitle').textContent = message;
+            document.getElementById('messageText').textContent = `Your final score is: ${score}`;
+            clearInterval(timerInterval);
+        }
+
+        // --- Event Listeners ---
+        canvas.addEventListener('mousemove', (e) => {
+            if (isRunning) {
+                const rect = canvas.getBoundingClientRect();
+                const mouseX = e.clientX - rect.left;
+                bear.x = mouseX - bear.width / 2;
+
+                if (bear.x < 0) bear.x = 0;
+                if (bear.x + bear.width > canvas.width) bear.x = canvas.width - bear.width;
+            }
+        });
+        
+        document.addEventListener('keydown', (e) => {
+            if (isRunning) {
+                if (e.key === 'a' || e.key === 'A') {
+                    slideDirection = -1;
+                    slideCounter = SLIDE_DURATION;
+                } else if (e.key === 'd' || e.key === 'D') {
+                    slideDirection = 1;
+                    slideCounter = SLIDE_DURATION;
+                }
+            }
+        });
+
+        startBtn.addEventListener('click', () => {
+            startPage.style.display = 'none';
+            gamePage.style.display = 'flex';
+            initGame();
+        });
+
+        pauseBtn.addEventListener('click', () => {
+            isRunning = !isRunning;
+            pauseBtn.textContent = isRunning ? 'Pause' : 'Resume';
+            if (isRunning) {
+                gameLoop();
+            } else {
+                cancelAnimationFrame(animationFrameId);
+            }
+        });
+
+        restartBtn.addEventListener('click', () => {
+            initGame();
+        });
+
+    </script>
+</body>
+</html>

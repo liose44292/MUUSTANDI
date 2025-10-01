@@ -1,0 +1,583 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Liquid Sort Puzzle</title>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;700&display=swap');
+
+        :root {
+            --tube-width: 60px;
+            --tube-height: 200px;
+            --ball-height: calc(var(--tube-height) / 4);
+            --bg-color: #f0f4f8;
+            --container-bg: #e2e8f0;
+            --tube-color: #cbd5e1;
+            --tube-border: 2px solid #94a3b8;
+            --shadow: 0 4px 6px rgba(0, 0, 0, 0.1);
+            --hidden-ball-color: #94a3b8;
+        }
+
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: var(--bg-color);
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            margin: 0;
+            color: #1e293b;
+        }
+
+        .container {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            gap: 20px;
+            background-color: var(--container-bg);
+            padding: 30px;
+            border-radius: 16px;
+            box-shadow: 0 10px 20px rgba(0, 0, 0, 0.1);
+            max-width: 95vw;
+        }
+
+        .game-container {
+            display: flex;
+            flex-direction: column;
+            gap: 20px;
+            width: 100%;
+        }
+        
+        .start-screen {
+            text-align: center;
+        }
+
+        .start-screen h1 {
+            font-size: 2.5rem;
+            margin-bottom: 20px;
+        }
+
+        .start-screen p {
+            font-size: 1.2rem;
+            max-width: 600px;
+            line-height: 1.6;
+            margin-bottom: 30px;
+        }
+
+        .hidden {
+            display: none;
+        }
+
+        h1 {
+            text-align: center;
+            font-size: 2.5rem;
+            margin-bottom: 0;
+        }
+
+        .game-stats {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 0 10px;
+            font-size: 1.2rem;
+            font-weight: 700;
+        }
+
+        .game-stats span {
+            padding: 8px 16px;
+            background-color: #cbd5e1;
+            border-radius: 8px;
+            box-shadow: inset 0 2px 4px rgba(0,0,0,0.1);
+        }
+
+        .tubes-container {
+            display: flex;
+            flex-wrap: nowrap;
+            gap: 20px;
+            padding: 10px;
+        }
+
+        .tube {
+            width: var(--tube-width);
+            height: var(--tube-height);
+            border: var(--tube-border);
+            border-top: none;
+            border-bottom-left-radius: 30px;
+            border-bottom-right-radius: 30px;
+            position: relative;
+            display: flex;
+            flex-direction: column-reverse;
+            justify-content: flex-start;
+            transition: all 0.3s ease-out;
+            cursor: pointer;
+            box-sizing: content-box;
+            background: #e2e8f0;
+        }
+        
+        .tube-glass {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            border: 2px solid transparent;
+            border-radius: 30px;
+            box-shadow: inset 0 0 5px rgba(255, 255, 255, 0.5), inset 0 0 10px rgba(0, 0, 0, 0.2);
+            pointer-events: none;
+        }
+
+        .tube::after {
+            content: '';
+            position: absolute;
+            top: -10px;
+            left: 50%;
+            transform: translateX(-50%);
+            width: 50px;
+            height: 12px;
+            border-radius: 50%;
+            border: 2px solid #94a3b8;
+            background-color: #e2e8f0;
+        }
+
+        .tube.selected {
+            transform: translateY(-20px) scale(1.05);
+            box-shadow: 0 8px 15px rgba(0, 0, 0, 0.2);
+            border-color: #1a73e8;
+        }
+
+        .ball {
+            width: 100%;
+            height: var(--ball-height);
+            border-radius: 50%;
+            transition: transform 0.3s ease, background-color 0.3s ease;
+            position: relative;
+            z-index: 1;
+        }
+
+        .hidden-ball {
+            background-color: var(--hidden-ball-color) !important;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .hidden-ball::after {
+            content: '?';
+            color: #fff;
+            font-size: 1.5rem;
+            font-weight: 700;
+        }
+
+        .ball-transfer-animation {
+            animation: pour 0.5s ease-in-out forwards;
+        }
+        
+        @keyframes pour {
+            0% { transform: translateY(0); }
+            50% { transform: translateY(-100px); }
+            100% { transform: translateY(0); }
+        }
+
+        .controls {
+            display: flex;
+            justify-content: center;
+            gap: 15px;
+            margin-top: 20px;
+        }
+
+        .controls button {
+            padding: 12px 25px;
+            border-radius: 8px;
+            border: none;
+            background-color: #3b82f6;
+            color: #fff;
+            font-size: 1rem;
+            cursor: pointer;
+            transition: background-color 0.2s, transform 0.2s;
+            box-shadow: var(--shadow);
+        }
+
+        .controls button:hover {
+            background-color: #2563eb;
+        }
+
+        .controls button:active {
+            transform: translateY(2px);
+        }
+        
+        .message-box {
+            position: fixed;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            background-color: rgba(0, 0, 0, 0.8);
+            padding: 30px 40px;
+            border-radius: 12px;
+            text-align: center;
+            color: #fff;
+            opacity: 0;
+            visibility: hidden;
+            transition: opacity 0.3s ease, visibility 0.3s ease;
+            z-index: 100;
+        }
+        
+        .message-buttons {
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+            margin-top: 20px;
+        }
+
+        .message-box.visible {
+            opacity: 1;
+            visibility: visible;
+        }
+
+        .message-box h2 {
+            margin: 0 0 10px;
+            font-size: 2rem;
+        }
+        
+        @media (max-width: 768px) {
+            .container {
+                padding: 15px;
+            }
+            .tubes-container {
+                gap: 10px;
+            }
+            :root {
+                --tube-width: 50px;
+                --tube-height: 180px;
+            }
+        }
+    </style>
+</head>
+<body>
+
+    <div class="container" id="main-container">
+        <!-- Start Screen -->
+        <div class="start-screen" id="start-screen">
+            <h1>Liquid Sort Puzzle</h1>
+            <p>
+                Your goal is to sort the colored balls into their corresponding tubes. Tap a tube to select it, then tap another tube to pour.
+                You can only pour balls if the destination tube has space and the top ball's color matches the color of the ball you are pouring.
+                The game has 4 levels, with increasing difficulty. Level 4 will hide the colors of most balls, challenging you to remember their positions.
+            </p>
+            <button id="start-game-button" class="controls">START GAME</button>
+        </div>
+
+        <!-- Game Container (initially hidden) -->
+        <div id="game-container" class="game-container hidden">
+            <div class="game-stats">
+                <span>Score: <span id="score">0</span></span>
+                <span>Time: <span id="timer">250</span>s</span>
+                <span>Level: <span id="level">1</span></span>
+            </div>
+            <div id="tubes-container" class="tubes-container"></div>
+            <div class="controls">
+                <button id="restart-button">Restart Level</button>
+            </div>
+        </div>
+    </div>
+
+    <div id="message-box" class="message-box">
+        <h2 id="message-text"></h2>
+        <div class="message-buttons">
+            <button id="next-level-button" class="hidden">Next Level</button>
+            <button id="close-message-button">Play Again</button>
+        </div>
+    </div>
+
+    <script>
+        // Game state
+        const startScreen = document.getElementById('start-screen');
+        const startGameButton = document.getElementById('start-game-button');
+        const gameContainer = document.getElementById('game-container');
+        const tubesContainer = document.getElementById('tubes-container');
+        const restartButton = document.getElementById('restart-button');
+        const messageBoxEl = document.getElementById('message-box');
+        const messageTextEl = document.getElementById('message-text');
+        const closeMessageButton = document.getElementById('close-message-button');
+        const nextLevelButton = document.getElementById('next-level-button');
+        const scoreEl = document.getElementById('score');
+        const timerEl = document.getElementById('timer');
+        const levelEl = document.getElementById('level');
+
+        const COLORS = ['#ef4444', '#f97316', '#eab308', '#22c55e', '#3b82f6', '#8b5cf6', '#ec4899', '#78716c'];
+        const DIFFICULTY_SETTINGS = {
+            1: { numColors: 4, ballsPerTube: 4 },
+            2: { numColors: 6, ballsPerTube: 4 },
+            3: { numColors: 8, ballsPerTube: 4 },
+            4: { numColors: 4, ballsPerTube: 4 }
+        };
+
+        let tubes = [];
+        let selectedTubeIndex = -1;
+        let score = 0;
+        let timer = 250;
+        let timerInterval;
+        let gameActive = false;
+        let fifteenPointsDeducted = false;
+        let currentLevel = 1;
+        let initialTubes = [];
+
+        // Utility functions
+        const shuffle = (array) => {
+            for (let i = array.length - 1; i > 0; i--) {
+                const j = Math.floor(Math.random() * (i + 1));
+                [array[i], array[j]] = [array[j], array[i]];
+            }
+            return array;
+        };
+        
+        const showMessage = (text, showNextLevelButton) => {
+            messageTextEl.textContent = text;
+            messageBoxEl.classList.add('visible');
+            if (showNextLevelButton) {
+                nextLevelButton.classList.remove('hidden');
+                closeMessageButton.textContent = 'Restart Game';
+            } else {
+                nextLevelButton.classList.add('hidden');
+                closeMessageButton.textContent = 'Play Again';
+            }
+        };
+
+        const hideMessage = () => {
+            messageBoxEl.classList.remove('visible');
+        };
+
+        const updateScore = (points) => {
+            score += points;
+            scoreEl.textContent = score;
+        };
+
+        const updateTimer = () => {
+            timer--;
+            timerEl.textContent = timer;
+
+            if (timer <= 15 && !fifteenPointsDeducted) {
+                updateScore(-15);
+                fifteenPointsDeducted = true;
+            }
+
+            if (timer <= 0) {
+                clearInterval(timerInterval);
+                gameActive = false;
+                showMessage(`Time's up! Your final score is: ${score}`, false);
+            }
+        };
+
+        // Game logic
+        const createGame = (level) => {
+            currentLevel = level;
+            clearInterval(timerInterval);
+            tubes = [];
+            selectedTubeIndex = -1;
+            tubesContainer.innerHTML = '';
+            
+            // Do not reset score on restart, only on new game.
+            if (level === 1) {
+                score = 0;
+            }
+            timer = 250;
+            fifteenPointsDeducted = false;
+            gameActive = true;
+            
+            scoreEl.textContent = score;
+            timerEl.textContent = timer;
+            levelEl.textContent = currentLevel;
+            timerInterval = setInterval(updateTimer, 1000);
+
+            const { numColors, ballsPerTube } = DIFFICULTY_SETTINGS[level];
+            const numTubes = numColors + 2;
+            
+            const allBalls = [];
+            for (let i = 0; i < numColors; i++) {
+                for (let j = 0; j < ballsPerTube; j++) {
+                    allBalls.push(COLORS[i]);
+                }
+            }
+            shuffle(allBalls);
+
+            // Distribute balls into tubes
+            for (let i = 0; i < numColors; i++) {
+                tubes.push(allBalls.splice(0, ballsPerTube));
+            }
+            
+            // Add empty tubes
+            for (let i = 0; i < numTubes - numColors; i++) {
+                tubes.push([]);
+            }
+            
+            // Store the initial state for level restart
+            initialTubes = JSON.parse(JSON.stringify(tubes));
+
+            renderGame();
+        };
+        
+        const restartLevel = () => {
+            clearInterval(timerInterval);
+            tubes = JSON.parse(JSON.stringify(initialTubes));
+            selectedTubeIndex = -1;
+            timer = 250;
+            fifteenPointsDeducted = false;
+            gameActive = true;
+            timerEl.textContent = timer;
+            timerInterval = setInterval(updateTimer, 1000);
+            renderGame();
+        };
+
+        const renderGame = () => {
+            tubesContainer.innerHTML = '';
+            const { ballsPerTube } = DIFFICULTY_SETTINGS[currentLevel];
+            
+            // Adjust CSS variables for larger tubes on hard mode
+            if (currentLevel === 3) {
+                document.documentElement.style.setProperty('--tube-width', '50px');
+                document.documentElement.style.setProperty('--tube-height', '180px');
+                document.documentElement.style.setProperty('--ball-height', `calc(180px / ${ballsPerTube})`);
+            } else {
+                document.documentElement.style.setProperty('--tube-width', '60px');
+                document.documentElement.style.setProperty('--tube-height', '200px');
+                document.documentElement.style.setProperty('--ball-height', `calc(200px / ${ballsPerTube})`);
+            }
+
+            tubes.forEach((tube, i) => {
+                const tubeEl = document.createElement('div');
+                tubeEl.classList.add('tube');
+                if (i === selectedTubeIndex) {
+                    tubeEl.classList.add('selected');
+                }
+                tubeEl.dataset.index = i;
+                
+                // Add the tube base glass effect
+                const glassEffect = document.createElement('div');
+                glassEffect.classList.add('tube-glass');
+                tubeEl.appendChild(glassEffect);
+
+                tube.forEach((color, j) => {
+                    const ballEl = document.createElement('div');
+                    ballEl.classList.add('ball');
+
+                    // Check for Level 4 hiding logic
+                    if (currentLevel === 4 && j < tube.length - 1) {
+                        ballEl.classList.add('hidden-ball');
+                    } else {
+                        ballEl.style.backgroundColor = color;
+                    }
+                    
+                    tubeEl.appendChild(ballEl);
+                });
+                
+                tubesContainer.appendChild(tubeEl);
+            });
+        };
+
+        const checkWinCondition = () => {
+            const isSolved = tubes.every(tube => {
+                const { ballsPerTube } = DIFFICULTY_SETTINGS[currentLevel];
+                if (tube.length === 0) return true;
+                if (tube.length !== ballsPerTube) return false;
+                const firstColor = tube[0];
+                return tube.every(color => color === firstColor);
+            });
+
+            if (isSolved) {
+                clearInterval(timerInterval);
+                gameActive = false;
+                updateScore(timer);
+
+                if (currentLevel < 4) {
+                    showMessage(`Level ${currentLevel} Complete!`, true);
+                } else {
+                    showMessage(`You completed all levels! Your final score is: ${score}`, false);
+                }
+            }
+        };
+
+        const handleTubeClick = (e) => {
+            if (!gameActive) return;
+
+            const clickedTube = e.target.closest('.tube');
+            if (!clickedTube) return;
+
+            const clickedIndex = parseInt(clickedTube.dataset.index, 10);
+            
+            if (selectedTubeIndex === -1) {
+                // Select a tube
+                if (tubes[clickedIndex].length > 0) {
+                    selectedTubeIndex = clickedIndex;
+                    renderGame();
+                }
+            } else {
+                // Attempt to move balls
+                const sourceTube = tubes[selectedTubeIndex];
+                const destTube = tubes[clickedIndex];
+                const { ballsPerTube } = DIFFICULTY_SETTINGS[currentLevel];
+
+                if (selectedTubeIndex === clickedIndex) {
+                    // Deselect
+                    selectedTubeIndex = -1;
+                    renderGame();
+                    return;
+                }
+
+                if (destTube.length >= ballsPerTube) {
+                    // Destination tube is full
+                    selectedTubeIndex = -1;
+                    renderGame();
+                    return;
+                }
+
+                const sourceTopColor = sourceTube.at(-1);
+                const destTopColor = destTube.at(-1);
+
+                if (destTube.length === 0 || sourceTopColor === destTopColor) {
+                    // Valid move: empty tube or matching colors
+                    const ballsToMove = [];
+                    let topColor = sourceTube.at(-1);
+                    while (sourceTube.length > 0 && sourceTube.at(-1) === topColor && destTube.length < ballsPerTube) {
+                        ballsToMove.push(sourceTube.pop());
+                    }
+                    destTube.push(...ballsToMove.reverse());
+
+                    selectedTubeIndex = -1;
+                    renderGame();
+                    checkWinCondition();
+                } else {
+                    // Invalid move, deselect
+                    selectedTubeIndex = -1;
+                    renderGame();
+                }
+            }
+        };
+        
+        // Event Listeners
+        tubesContainer.addEventListener('click', handleTubeClick);
+        
+        // Start Game
+        startGameButton.addEventListener('click', () => {
+            startScreen.classList.add('hidden');
+            gameContainer.classList.remove('hidden');
+            createGame(1);
+        });
+
+        // Restart current level
+        restartButton.addEventListener('click', () => restartLevel());
+        
+        // Go to next level
+        nextLevelButton.addEventListener('click', () => {
+            hideMessage();
+            createGame(currentLevel + 1);
+        });
+
+        // Start new game from level 1
+        closeMessageButton.addEventListener('click', () => {
+            hideMessage();
+            createGame(1);
+        });
+    </script>
+</body>
+</html>

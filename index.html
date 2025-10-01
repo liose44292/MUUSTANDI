@@ -1,0 +1,163 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Game Hub with Leaderboard</title>
+<style>
+  body { font-family: Arial, sans-serif; margin: 0; padding: 20px; }
+  #hub { transition: opacity 0.6s ease; }
+  .slots { display: flex; flex-direction: column; gap: 5px; }
+  .slot { width: 200px; height: 50px; border: 2px dashed #aaa; text-align: center; cursor: pointer; display: flex; align-items: center; justify-content: center; }
+  .slot:hover { background: #f0f0f0; }
+  #gameFrame { width: 100%; height: 100vh; border: none; display: none; }
+  #backBtn { position: fixed; top: 15px; right: 15px; padding: 10px 20px; background: #007bff; color: #fff; border: none; border-radius: 6px; cursor: pointer; display: none; z-index: 9999; }
+  #floatingScore { position: fixed; top: 15px; left: 15px; background: #28a745; color: #fff; padding: 10px; border-radius: 6px; z-index: 9999; display: none; }
+  #leaderboard { margin-top: 20px; border: 1px solid #ddd; padding: 10px; max-width: 300px; }
+</style>
+</head>
+<body>
+
+<div id="hub">
+  <h1>🎮 Game Hub</h1>
+  <div id="score">Global Score: 0</div>
+  <div id="slots" class="slots"></div>
+  <h2>🏆 Leaderboard</h2>
+  <div id="leaderboard"></div>
+</div>
+
+<button id="backBtn" onclick="backToHub()">⬅ Back to Hub</button>
+<div id="floatingScore">Score: 0</div>
+<iframe id="gameFrame"></iframe>
+
+<!-- Firebase -->
+<script src="https://www.gstatic.com/firebasejs/9.22.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/9.22.2/firebase-database-compat.js"></script>
+
+<script>
+// 🔧 Paste your Firebase config here
+const firebaseConfig = {
+  apiKey: "AIzaSyC05l922lab4UNC3hnEiaBCbsfS-Nkrkbs",
+  authDomain: "muustandi-house-55e31.firebaseapp.com",
+  databaseURL: "https://muustandi-house-55e31-default-rtdb.firebaseio.com",
+  projectId: "muustandi-house-55e31",
+  storageBucket: "muustandi-house-55e31.firebasestorage.app",
+  messagingSenderId: "77849843359",
+  appId: "1:77849843359:web:25f8b7eb38a2a8970434aa",
+  measurementId: "G-14ME1NBCG4"
+
+};
+
+firebase.initializeApp(firebaseConfig);
+const db = firebase.database();
+
+// Ask for nickname once
+let nickname = localStorage.getItem("nickname");
+if (!nickname) {
+  nickname = prompt("Enter your nickname:") || "Player_" + Math.floor(Math.random()*1000);
+  localStorage.setItem("nickname", nickname);
+}
+
+let maxSlots = 9;
+let slots = JSON.parse(localStorage.getItem('gameSlots')) || Array(maxSlots).fill(null);
+
+// Render slots
+function renderSlots() {
+  let container = document.getElementById('slots');
+  container.innerHTML = "";
+  slots.forEach((slot, i) => {
+    let div = document.createElement('div');
+    div.className = "slot";
+    if (slot) {
+      div.textContent = slot.title || slot.name;
+      div.onclick = () => loadGame(slot.url);
+      div.oncontextmenu = (e) => {
+        e.preventDefault();
+        if (confirm("Remove this game?")) {
+          slots[i] = null;
+          localStorage.setItem('gameSlots', JSON.stringify(slots));
+          renderSlots();
+        }
+      };
+    } else {
+      div.textContent = "+";
+      div.onclick = () => addGame(i);
+    }
+    container.appendChild(div);
+  });
+}
+
+function addGame(index) {
+  let input = document.createElement('input');
+  input.type = "file"; input.accept = ".html";
+  input.onchange = e => {
+    let file = e.target.files[0];
+    if (!file) return;
+    let url = URL.createObjectURL(file);
+    let title = prompt("Enter a title for this game:", file.name.replace('.html','')) || file.name;
+    slots[index] = { name: file.name, title: title, url: url };
+    localStorage.setItem('gameSlots', JSON.stringify(slots));
+    renderSlots();
+  };
+  input.click();
+}
+
+function loadGame(url) {
+  document.getElementById('hub').style.opacity = 0;
+  setTimeout(() => {
+    document.getElementById('hub').style.display = "none";
+    let frame = document.getElementById('gameFrame');
+    frame.style.display = "block";
+    frame.src = url;
+    document.getElementById('backBtn').style.display = "block";
+    document.getElementById('floatingScore').style.display = "block";
+  }, 600);
+}
+
+function updateScore(points) {
+  let score = parseInt(localStorage.getItem('globalScore')) || 0;
+  score += points;
+  localStorage.setItem('globalScore', score);
+  // write to Firebase under the player's nickname
+  const nickname = localStorage.getItem('nickname') || 'Player_' + Math.floor(Math.random()*1000);
+  firebase.database().ref("scores/" + nickname).set(score);
+}  
+
+function backToHub() {
+  let frame = document.getElementById('gameFrame');
+  frame.style.display = "none"; frame.src = "";
+  document.getElementById('backBtn').style.display = "none";
+  document.getElementById('floatingScore').style.display = "none";
+  document.getElementById('hub').style.display = "block";
+  setTimeout(() => { document.getElementById('hub').style.opacity = 1; }, 50);
+}
+
+// Score handling
+function updateScore(points) {
+  let score = parseInt(localStorage.getItem('globalScore')) || 0;
+  score += points;
+  localStorage.setItem('globalScore', score);
+  firebase.database().ref("scores/" + nickname).set(score);
+}
+
+function displayScore() {
+  let score = parseInt(localStorage.getItem('globalScore')) || 0;
+  document.getElementById('score').innerText = "Global Score: " + score;
+  document.getElementById('floatingScore').innerText = "Score: " + score;
+}
+setInterval(displayScore, 1000);
+
+// Leaderboard
+firebase.database().ref("scores").on("value", snapshot => {
+  let data = snapshot.val() || {};
+  let sorted = Object.entries(data).sort((a,b)=>b[1]-a[1]);
+  let html = sorted.slice(0,10).map(([name,score],i)=>`${i+1}. ${name}: ${score}`).join("<br>");
+  document.getElementById('leaderboard').innerHTML = html || "No scores yet.";
+});
+
+// Init
+renderSlots();
+displayScore();
+</script>
+</body>
+</html>

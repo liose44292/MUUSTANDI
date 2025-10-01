@@ -1,0 +1,516 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Dice Game</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;700&display=swap" rel="stylesheet">
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #1a202c;
+            color: #e2e8f0;
+        }
+        .container {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            min-height: 100vh;
+            padding: 2rem;
+            text-align: center;
+        }
+        .game-section {
+            background-color: #2d3748;
+            padding: 2rem;
+            border-radius: 1rem;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.1);
+        }
+        .game-section input {
+            background-color: #4a5568;
+            border: 2px solid #718096;
+            color: #e2e8f0;
+            padding: 0.75rem;
+            border-radius: 0.5rem;
+            width: 100%;
+            transition: border-color 0.3s;
+        }
+        .game-section input:focus {
+            outline: none;
+            border-color: #a0aec0;
+        }
+        .game-board {
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            grid-template-rows: repeat(4, 1fr);
+            gap: 2rem;
+            width: 100%;
+            max-width: 500px;
+            margin-top: 2rem;
+            position: relative;
+        }
+        .game-board.memory {
+             gap: 1rem;
+        }
+        .square-box {
+            width: 100%;
+            padding-top: 100%; /* 1:1 aspect ratio */
+            background-color: #4a5568;
+            border: 2px solid #a0aec0;
+            border-radius: 0.5rem;
+            position: relative;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            transition: background-color 0.3s;
+        }
+        .square-box.red-square {
+            background-color: #e53e3e;
+        }
+        .square-box.white-square {
+            background-color: #f7fafc;
+        }
+        .square-box.white-square .number {
+            color: #1a202c;
+        }
+        .square-box.visited {
+            background-color: #2f855a;
+        }
+        .square-box.matched {
+            background-color: #2f855a;
+        }
+        .square-box .number {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            font-size: 2rem;
+            font-weight: bold;
+        }
+        .bear {
+            position: absolute;
+            z-index: 20;
+            width: 3rem;
+            height: 3rem;
+            transition: transform 0.5s cubic-bezier(0.68, -0.55, 0.27, 1.55);
+            font-size: 2rem;
+        }
+        .dice-container {
+            perspective: 500px;
+            width: 80px;
+            height: 80px;
+            cursor: grab;
+            user-select: none;
+            position: relative;
+        }
+        .dice-inner {
+            width: 100%;
+            height: 100%;
+            position: relative;
+            transform-style: preserve-3d;
+            transform: rotateX(0) rotateY(0);
+            transition: transform 1.5s ease-out;
+        }
+        .face {
+            position: absolute;
+            width: 80px;
+            height: 80px;
+            background: #cbd5e0;
+            border: 2px solid #2d3748;
+            border-radius: 0.5rem;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            font-size: 2.5rem;
+            font-weight: bold;
+            color: #2d3748;
+        }
+        .one { transform: rotateY(0deg) translateZ(40px); }
+        .two { transform: rotateX(90deg) translateZ(40px); }
+        .three { transform: rotateY(90deg) translateZ(40px); }
+        .four { transform: rotateY(-90deg) translateZ(40px); }
+        .five { transform: rotateX(-90deg) translateZ(40px); }
+        .six { transform: rotateY(180deg) translateZ(40px); }
+        
+        .dice-dot {
+            width: 10px;
+            height: 10px;
+            background-color: #2d3748;
+            border-radius: 50%;
+            position: absolute;
+        }
+        .one .dot-center { top: 50%; left: 50%; transform: translate(-50%, -50%); }
+        .two .dot-top-left { top: 15px; left: 15px; }
+        .two .dot-bottom-right { bottom: 15px; right: 15px; }
+        .three .dot-top-left { top: 15px; left: 15px; }
+        .three .dot-center { top: 50%; left: 50%; transform: translate(-50%, -50%); }
+        .three .dot-bottom-right { bottom: 15px; right: 15px; }
+        .four .dot-top-left { top: 15px; left: 15px; }
+        .four .dot-top-right { top: 15px; right: 15px; }
+        .four .dot-bottom-left { bottom: 15px; left: 15px; }
+        .four .dot-bottom-right { bottom: 15px; right: 15px; }
+        .five .dot-top-left { top: 15px; left: 15px; }
+        .five .dot-top-right { top: 15px; right: 15px; }
+        .five .dot-center { top: 50%; left: 50%; transform: translate(-50%, -50%); }
+        .five .dot-bottom-left { bottom: 15px; left: 15px; }
+        .five .dot-bottom-right { bottom: 15px; right: 15px; }
+        .six .dot-top-left { top: 15px; left: 15px; }
+        .six .dot-top-right { top: 15px; right: 15px; }
+        .six .dot-middle-left { top: 50%; left: 15px; transform: translateY(-50%); }
+        .six .dot-middle-right { top: 50%; right: 15px; transform: translateY(-50%); }
+        .six .dot-bottom-left { bottom: 15px; left: 15px; }
+        .six .dot-bottom-right { bottom: 15px; right: 15px; }
+
+        /* Memory Game Styles */
+        .card {
+            background-color: transparent;
+            border: 2px solid #718096;
+            border-radius: 0.5rem;
+            cursor: pointer;
+            position: relative;
+            transform-style: preserve-3d;
+            transition: transform 0.6s cubic-bezier(0.4, 0.0, 0.2, 1);
+            width: 100%;
+            padding-top: 100%; /* 1:1 aspect ratio */
+        }
+        .card.flipped {
+            transform: rotateY(180deg);
+        }
+        .card-face {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            backface-visibility: hidden;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            font-size: 2.5rem;
+            border-radius: 0.5rem;
+            user-select: none;
+            -webkit-user-drag: none;
+        }
+        .card-front {
+            background-color: #4a5568;
+            transform: rotateY(180deg);
+        }
+        .card-back {
+            background-color: #4a5568;
+        }
+        .card.matched .card-back {
+            background-color: #2f855a;
+        }
+        .disabled-button {
+            opacity: 0.5;
+            cursor: not-allowed;
+        }
+        .disabled-magnifier {
+            background-color: #4a5568;
+            cursor: not-allowed;
+            opacity: 0.5;
+        }
+    </style>
+</head>
+<body class="bg-gray-900 text-gray-200">
+
+    <div class="container">
+        <!-- Rules Page -->
+        <div id="rulesPage" class="game-section w-full max-w-lg rounded-xl">
+            <h1 class="text-3xl font-bold mb-4">How to Play the Dice Game</h1>
+            <p class="text-lg mb-4">Your goal is to move the bear across the board by rolling the dice. Each time you land on a new square, you earn points. Try to visit all 16 squares!</p>
+            <div class="text-left mb-6">
+                <h2 class="text-2xl font-semibold mb-2">Game Rules:</h2>
+                <ul class="list-disc list-inside space-y-2">
+                    <li>Drag and release the 3D dice to roll a number from 1 to 6.</li>
+                    <li>The bear will move that many spaces, wrapping around the board if necessary.</li>
+                    <li>You earn 5 points for every new square the bear visits.</li>
+                    <li>Rolling a <strong>6</strong> gives you a 30-second score multiplier, doubling your points!</li>
+                    <li>Watch out for the special squares on Level 2! Landing on a red square will cause you to lose a previously visited square.</li>
+                </ul>
+            </div>
+            <button id="startRulesBtn" class="w-full bg-green-600 hover:bg-green-700 text-white font-bold py-4 px-6 rounded-xl transition-colors duration-200">
+                Start Game
+            </button>
+        </div>
+
+        <!-- Dice Game Level Selection -->
+        <div id="diceLevelSelection" class="game-section mt-8 w-full max-w-sm rounded-xl hidden">
+            <p class="text-2xl font-medium mb-6">Choose a Dice Game Level</p>
+            <div class="space-y-4">
+                <button id="selectDiceLevel1Btn" class="w-full bg-blue-600 hover:bg-blue-700 text-white font-bold py-4 px-6 rounded-xl transition-colors duration-200">
+                    Level 1 (No Traps)
+                </button>
+                <button id="selectDiceLevel2Btn" class="w-full bg-orange-600 hover:bg-orange-700 text-white font-bold py-4 px-6 rounded-xl transition-colors duration-200">
+                    Level 2 (Red Squares)
+                </button>
+            </div>
+            <button id="diceToRulesBtn" class="mt-6 bg-gray-500 hover:bg-gray-600 text-white font-bold py-3 px-6 rounded-xl transition-colors duration-200">
+                Back to Rules
+            </button>
+        </div>
+
+        <!-- Dice Game Section -->
+        <div id="diceGameSection" class="game-section mt-8 w-full max-w-sm rounded-xl hidden">
+            <p id="diceMessage" class="text-xl font-medium mb-4">Drag and release the dice to roll!</p>
+            <div class="flex flex-col items-center mt-4">
+                <div class="flex justify-between w-full max-w-sm mb-4">
+                    <div class="flex flex-col items-center">
+                        <p class="text-lg font-bold">Score:</p>
+                        <p id="diceScore" class="text-4xl font-bold text-yellow-400">0</p>
+                    </div>
+                    <div id="multiplierDisplay" class="hidden flex-col items-center">
+                        <p class="text-lg font-bold">Multiplier Active!</p>
+                        <p id="multiplierCountdown" class="text-4xl font-bold text-red-500">30</p>
+                    </div>
+                </div>
+                <div class="game-board" id="diceGameBoard">
+                    <!-- Bear -->
+                    <div id="bear" class="bear" style="font-size: 2rem;">🐻</div>
+                </div>
+            </div>
+            <div class="mt-8 flex flex-col items-center">
+                <div id="dice" class="dice-container">
+                    <div id="diceInner" class="dice-inner">
+                        <div class="face one"><span class="dice-dot dot-center"></span></div>
+                        <div class="face two"><span class="dice-dot dot-top-left"></span><span class="dice-dot dot-bottom-right"></span></div>
+                        <div class="face three"><span class="dice-dot dot-top-left"></span><span class="dice-dot dot-center"></span><span class="dice-dot dot-bottom-right"></span></div>
+                        <div class="face four"><span class="dice-dot dot-top-left"></span><span class="dice-dot dot-top-right"></span><span class="dice-dot dot-bottom-left"></span><span class="dice-dot dot-bottom-right"></span></div>
+                        <div class="face five"><span class="dice-dot dot-top-left"></span><span class="dice-dot dot-top-right"></span><span class="dice-dot dot-center"></span><span class="dice-dot dot-bottom-left"></span><span class="dice-dot dot-bottom-right"></span></div>
+                        <div class="face six"><span class="dice-dot dot-top-left"></span><span class="dice-dot dot-top-right"></span><span class="dice-dot dot-middle-left"></span><span class="dice-dot dot-middle-right"></span><span class="dice-dot dot-bottom-left"></span><span class="dice-dot dot-bottom-right"></span></div>
+                    </div>
+                </div>
+                <button id="diceToLevelSelectBtn" class="mt-6 bg-gray-500 hover:bg-gray-600 text-white font-bold py-3 px-6 rounded-xl transition-colors duration-200">
+                    Back to Level Select
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        document.addEventListener('DOMContentLoaded', () => {
+            // Page elements
+            const rulesPage = document.getElementById('rulesPage');
+            const diceLevelSelection = document.getElementById('diceLevelSelection');
+            const diceGameSection = document.getElementById('diceGameSection');
+            
+            // Buttons
+            const startRulesBtn = document.getElementById('startRulesBtn');
+            const diceToRulesBtn = document.getElementById('diceToRulesBtn');
+            const selectDiceLevel1Btn = document.getElementById('selectDiceLevel1Btn');
+            const selectDiceLevel2Btn = document.getElementById('selectDiceLevel2Btn');
+            const diceToLevelSelectBtn = document.getElementById('diceToLevelSelectBtn');
+            
+            // Dice Game Elements
+            const diceGameBoard = document.getElementById('diceGameBoard');
+            const bear = document.getElementById('bear');
+            const diceContainer = document.getElementById('dice');
+            const diceInner = document.getElementById('diceInner');
+            const diceMessageEl = document.getElementById('diceMessage');
+            const diceScoreEl = document.getElementById('diceScore');
+            const multiplierDisplay = document.getElementById('multiplierDisplay');
+            const multiplierCountdownEl = document.getElementById('multiplierCountdown');
+
+            let diceScore = 0;
+            let diceBearPosition = 0;
+            let diceIsRolling = false;
+            let diceIsMultiplierActive = false;
+            let diceMultiplierTimer = null;
+            let diceVisitedBlocks = new Set();
+            let currentDiceLevel = 1;
+            
+            // Dice Drag Logic
+            let diceIsDragging = false;
+            let currentX, currentY, initialX, initialY, xOffset = 0, yOffset = 0;
+
+            // --- Game State Management ---
+            function showPage(page) {
+                rulesPage.classList.add('hidden');
+                diceLevelSelection.classList.add('hidden');
+                diceGameSection.classList.add('hidden');
+                page.classList.remove('hidden');
+            }
+
+            function showDiceGame(level) {
+                currentDiceLevel = level;
+                showPage(diceGameSection);
+                diceScore = 0;
+                diceScoreEl.textContent = diceScore;
+                diceBearPosition = 0;
+                diceVisitedBlocks.clear();
+                createDiceGameBoard(level);
+                positionBear(0);
+            }
+
+            // --- Dice Game Logic ---
+            function dragStart(e) {
+                if (diceIsRolling) return;
+                initialX = e.clientX - xOffset;
+                initialY = e.clientY - yOffset;
+                diceIsDragging = true;
+                diceContainer.style.cursor = 'grabbing';
+            }
+
+            function dragEnd(e) {
+                if (!diceIsDragging || diceIsRolling) return;
+                diceIsDragging = false;
+                diceContainer.style.cursor = 'grab';
+                rollDice();
+            }
+
+            function drag(e) {
+                if (!diceIsDragging) return;
+                e.preventDefault();
+                currentX = e.clientX - initialX;
+                currentY = e.clientY - initialY;
+                xOffset = currentX;
+                yOffset = currentY;
+                setTranslate(currentX, currentY, diceContainer);
+            }
+
+            function setTranslate(xPos, yPos, el) {
+                el.style.transform = "translate3d(" + xPos + "px, " + yPos + "px, 0)";
+            }
+
+            function updateDiceScore(points) {
+                diceScore += diceIsMultiplierActive ? points * 2 : points;
+                diceScoreEl.textContent = diceScore;
+            }
+
+            function startMultiplier() {
+                if (diceIsMultiplierActive) return;
+                diceIsMultiplierActive = true;
+                multiplierDisplay.classList.remove('hidden');
+                let countdown = 30;
+                multiplierCountdownEl.textContent = countdown;
+
+                diceMultiplierTimer = setInterval(() => {
+                    countdown--;
+                    multiplierCountdownEl.textContent = countdown;
+                    if (countdown <= 0) {
+                        clearInterval(diceMultiplierTimer);
+                        diceIsMultiplierActive = false;
+                        multiplierDisplay.classList.add('hidden');
+                    }
+                }, 1000);
+            }
+
+            function rollDice() {
+                if (diceIsRolling) return;
+                diceIsRolling = true;
+                diceMessageEl.textContent = "Rolling...";
+
+                const diceRoll = Math.floor(Math.random() * 6) + 1;
+                const rollAngles = [
+                    'rotateY(0deg)', 'rotateX(-90deg)', 'rotateY(90deg)', 'rotateY(-90deg)', 'rotateX(90deg)', 'rotateY(180deg)'
+                ];
+                
+                const finalRotation = rollAngles[diceRoll - 1];
+                const randomX = Math.floor(Math.random() * 3) + 2;
+                const randomY = Math.floor(Math.random() * 3) + 2;
+
+                diceInner.style.transition = 'transform 1.5s cubic-bezier(0.68, -0.55, 0.27, 1.55)';
+                diceInner.style.transform = `rotateX(${randomX * 360}deg) rotateY(${randomY * 360}deg) ${finalRotation}`;
+
+                setTimeout(() => {
+                    diceMessageEl.textContent = `You rolled a ${diceRoll}!`;
+                    if (diceRoll === 6) {
+                        startMultiplier();
+                        diceMessageEl.textContent += " Multiplier Activated!";
+                    }
+                    moveBear(diceRoll);
+                }, 1500);
+            }
+
+            async function moveBear(steps) {
+                const boardSquares = Array.from(document.querySelectorAll('#diceGameBoard .square-box'));
+                for (let i = 0; i < steps; i++) {
+                    await new Promise(resolve => setTimeout(resolve, 500));
+                    diceBearPosition = (diceBearPosition + 1) % boardSquares.length;
+                    positionBear(diceBearPosition);
+                }
+                
+                const finalSquare = boardSquares[diceBearPosition];
+                
+                if (currentDiceLevel === 2 && finalSquare.classList.contains('red-square')) {
+                    diceMessageEl.textContent = "Landed on a red square! Setback!";
+                    const visitedSquares = Array.from(document.querySelectorAll('#diceGameBoard .square-box.visited'));
+                    if (visitedSquares.length > 0) {
+                        const randomVisitedSquare = visitedSquares[Math.floor(Math.random() * visitedSquares.length)];
+                        randomVisitedSquare.classList.remove('visited');
+                        const indexToRemove = parseInt(randomVisitedSquare.querySelector('.number').textContent) - 1;
+                        diceVisitedBlocks.delete(indexToRemove);
+                    }
+                } else if (!diceVisitedBlocks.has(diceBearPosition)) {
+                    finalSquare.classList.add('visited');
+                    diceVisitedBlocks.add(diceBearPosition);
+                    updateDiceScore(5);
+                }
+
+                if (diceVisitedBlocks.size === 16) {
+                    diceMessageEl.textContent = "All blocks visited! Score Obtained: " + diceScore;
+                }
+                
+                diceIsRolling = false;
+            }
+
+            function positionBear(index) {
+                const targetElement = document.querySelectorAll('#diceGameBoard .square-box')[index];
+                if (!targetElement) return;
+                
+                const boardRect = diceGameBoard.getBoundingClientRect();
+                const targetRect = targetElement.getBoundingClientRect();
+
+                const bearX = targetRect.left + targetRect.width / 2 - boardRect.left;
+                const bearY = targetRect.top + targetRect.height / 2 - boardRect.top;
+
+                bear.style.transform = `translate(${bearX}px, ${bearY}px)`;
+            }
+
+            function createDiceGameBoard(level) {
+                diceGameBoard.innerHTML = '';
+                diceVisitedBlocks.clear();
+                for (let i = 0; i < 16; i++) {
+                    const square = document.createElement('div');
+                    square.classList.add('square-box', 'rounded-xl');
+                    
+                    if (i + 1 === 5 || i + 1 === 11 || i + 1 === 14) {
+                        if (level === 1) {
+                            square.classList.add('white-square');
+                        } else if (level === 2) {
+                            square.classList.add('red-square');
+                        }
+                    }
+
+                    const numberEl = document.createElement('span');
+                    numberEl.classList.add('number');
+                    numberEl.textContent = i + 1;
+                    square.appendChild(numberEl);
+
+                    diceGameBoard.appendChild(square);
+                }
+                diceGameBoard.appendChild(bear);
+                positionBear(0);
+            }
+            
+            // Event Listeners
+            startRulesBtn.addEventListener('click', () => showPage(diceLevelSelection));
+            diceToRulesBtn.addEventListener('click', () => showPage(rulesPage));
+            selectDiceLevel1Btn.addEventListener('click', () => showDiceGame(1));
+            selectDiceLevel2Btn.addEventListener('click', () => showDiceGame(2));
+            diceToLevelSelectBtn.addEventListener('click', () => showPage(diceLevelSelection));
+            
+            diceContainer.addEventListener("mousedown", dragStart, false);
+            document.addEventListener("mouseup", dragEnd, false);
+            document.addEventListener("mousemove", drag, false);
+
+            diceContainer.addEventListener("touchstart", dragStart, false);
+            document.addEventListener("touchend", dragEnd, false);
+            document.addEventListener("touchmove", drag, false);
+        });
+    </script>
+</body>
+</html>

@@ -1,0 +1,621 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Multi-Level Checkers</title>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0-beta3/css/all.min.css">
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;700&display=swap');
+
+        body {
+            font-family: 'Inter', sans-serif;
+        }
+
+        .piece {
+            font-size: 2.5rem;
+            text-align: center;
+            line-height: 1;
+        }
+        
+        .piece.selected {
+             border: 2px solid #63b3ed;
+        }
+
+        .piece:hover {
+            transform: scale(1.05);
+        }
+
+        .red-piece {
+            background-color: #e53e3e;
+        }
+
+        .black-piece {
+            background-color: #2d3748;
+        }
+
+        .red-piece::before {
+            content: '🐻';
+        }
+
+        .black-piece::before {
+            content: '🦅';
+        }
+
+        .king::after {
+            content: ' ★';
+            font-size: 1.2rem;
+            color: gold;
+            text-shadow: 1px 1px 2px #000;
+            margin-left: -5px;
+        }
+
+        .level-card {
+            background-color: #2d3748;
+            border-radius: 12px;
+            padding: 24px;
+            text-align: center;
+            transition: transform 0.2s, box-shadow 0.2s;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.1);
+            cursor: pointer;
+        }
+
+        .level-card:hover {
+            transform: translateY(-5px);
+            box-shadow: 0 10px 15px rgba(0,0,0,0.2);
+        }
+    </style>
+</head>
+<body class="bg-gray-900 text-gray-100 flex flex-col items-center justify-center min-h-screen p-4">
+    <div id="app-container" class="container flex flex-col items-center gap-6">
+        
+        <div id="how-to-play-screen" class="flex flex-col items-center justify-center gap-8 text-center p-6 bg-gray-800 rounded-xl shadow-lg w-full max-w-2xl">
+            <h1 class="text-4xl font-bold text-green-400">How to Play Checkers</h1>
+            <div class="text-left text-gray-300 space-y-4">
+                <p><strong>Objective:</strong> Capture all of your opponent's pieces or block them so they have no legal moves.</p>
+                <p><strong>Movement:</strong></p>
+                <ul class="list-disc list-inside ml-4 space-y-2">
+                    <li>Pieces can only move one square diagonally forward to an empty dark square.</li>
+                    <li>When a piece reaches the opposite end of the board, it becomes a king.</li>
+                    <li>Kinged pieces can move one square diagonally both forward and backward.</li>
+                </ul>
+                <p><strong>Jumping (Capturing):</strong></p>
+                <ul class="list-disc list-inside ml-4 space-y-2">
+                    <li>You can capture an opponent's piece by jumping over it to an empty square immediately beyond it.</li>
+                    <li>Jumping is mandatory. If you have a jump available, you must take it.</li>
+                    <li>Multiple jumps can be made in a single turn if possible.</li>
+                </ul>
+                <p class="font-bold text-lg text-yellow-400">Your pieces are the '🐻' and the computer's pieces are the '🦅'.</p>
+            </div>
+            <button id="start-btn" class="bg-green-500 hover:bg-green-600 text-white font-bold py-3 px-8 rounded-lg transition-all transform hover:-translate-y-1 shadow-md text-lg">Start Game</button>
+        </div>
+
+        <div id="welcome-screen" class="flex flex-col items-center justify-center gap-8 text-center p-6 bg-gray-800 rounded-xl shadow-lg w-full max-w-2xl hidden">
+            <h1 class="text-4xl font-bold text-green-400">Select Your Level</h1>
+            <p class="text-lg text-gray-300">Choose a difficulty level to start playing. Good luck!</p>
+            <div class="grid md:grid-cols-2 lg:grid-cols-3 gap-6 w-full">
+                <div class="level-card" data-level="1">
+                    <h2 class="text-2xl font-bold text-blue-400">Level 1: Easy</h2>
+                    <p class="mt-2 text-sm text-gray-400">The computer makes random moves.</p>
+                </div>
+                <div class="level-card" data-level="2">
+                    <h2 class="text-2xl font-bold text-yellow-400">Level 2: Medium</h2>
+                    <p class="mt-2 text-sm text-gray-400">The computer will capture a piece if possible.</p>
+                </div>
+                <div class="level-card" data-level="3">
+                    <h2 class="text-2xl font-bold text-red-400">Level 3: Hard</h2>
+                    <p class="mt-2 text-sm text-gray-400">The computer uses advanced AI to make the best move.</p>
+                </div>
+                <div class="level-card" data-level="4">
+                    <h2 class="text-2xl font-bold text-purple-400">Level 4: King's Gambit</h2>
+                    <p class="mt-2 text-sm text-gray-400">The computer uses a more advanced AI to make the best move, and all pieces start as kings.</p>
+                </div>
+            </div>
+        </div>
+        
+        <div id="game-screen" class="flex flex-col items-center gap-6 hidden">
+            <h1 class="text-4xl font-bold text-green-400 text-center">Checkers vs. Computer</h1>
+            <div class="game-info flex flex-col items-center gap-2">
+                <div class="text-xl font-medium text-center" id="status">Your Turn (Red)</div>
+                <div id="score-display" class="text-2xl font-bold text-yellow-300">Your Score: 0</div>
+                <div id="countdown-display" class="text-xl font-mono text-white bg-gray-700 rounded-md py-1 px-4 mt-2">Time: 350</div>
+            </div>
+            
+            <div id="board-container" class="relative bg-gray-100 border-4 border-gray-600 rounded-xl shadow-lg max-w-sm w-full aspect-square">
+                <div id="board" class="grid grid-cols-8 grid-rows-8 w-full h-full"></div>
+                <div id="message-box" class="absolute inset-0 bg-gray-800 bg-opacity-90 flex flex-col items-center justify-center p-6 rounded-lg hidden">
+                    <div class="bg-gray-900 p-8 rounded-lg border-2 border-gray-600 shadow-xl text-center">
+                        <p id="message-text" class="text-2xl font-bold mb-4"></p>
+                        <p id="score-text" class="text-xl font-bold text-yellow-300 mb-4"></p>
+                        <button id="close-message-btn" class="bg-green-500 hover:bg-green-600 text-white font-bold py-2 px-4 rounded-lg transition-colors">Play Again</button>
+                    </div>
+                </div>
+            </div>
+            <div class="button-container flex gap-4 mt-6">
+                <button id="reset-btn" class="bg-blue-500 hover:bg-blue-600 text-white font-bold py-3 px-6 rounded-lg transition-all transform hover:-translate-y-1 shadow-md">New Game</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        document.addEventListener('DOMContentLoaded', () => {
+            const howToPlayScreen = document.getElementById('how-to-play-screen');
+            const welcomeScreen = document.getElementById('welcome-screen');
+            const gameScreen = document.getElementById('game-screen');
+            const boardElement = document.getElementById('board');
+            const statusElement = document.getElementById('status');
+            const scoreDisplayElement = document.getElementById('score-display');
+            const countdownDisplay = document.getElementById('countdown-display');
+            const resetBtn = document.getElementById('reset-btn');
+            const startBtn = document.getElementById('start-btn');
+            const messageBox = document.getElementById('message-box');
+            const messageText = document.getElementById('message-text');
+            const scoreText = document.getElementById('score-text');
+            const closeMessageBtn = document = document.getElementById('close-message-btn');
+            const levelCards = document.querySelectorAll('.level-card');
+
+            // Game state object
+            const gameData = {
+                boardSize: 8,
+                boardState: [],
+                turn: 'red', // Human is red, computer is black
+                selectedPiece: null,
+                gameOver: false,
+                computerIsThinking: false,
+                difficulty: null,
+                humanScore: 0,
+                countdownTime: 350,
+                countdownInterval: null,
+            };
+            
+            // Function to show a custom message box instead of alert()
+            function showMessage(message) {
+                gameData.gameOver = true;
+                clearInterval(gameData.countdownInterval);
+                messageText.textContent = message;
+                const finalScore = gameData.humanScore + gameData.countdownTime;
+                scoreText.textContent = `Final Score: ${finalScore} (Time Bonus: ${gameData.countdownTime})`;
+                messageBox.classList.remove('hidden');
+            }
+
+            // Function to close the message box
+            closeMessageBtn.addEventListener('click', () => {
+                messageBox.classList.add('hidden');
+                welcomeScreen.classList.remove('hidden');
+                gameScreen.classList.add('hidden');
+            });
+
+            // Initializes the game board and pieces
+            function initializeGame() {
+                // Clear any existing game state
+                clearInterval(gameData.countdownInterval);
+                gameData.boardState = [];
+                boardElement.innerHTML = '';
+                gameData.gameOver = false;
+                gameData.turn = 'red';
+                gameData.computerIsThinking = false;
+                gameData.humanScore = 0;
+                gameData.countdownTime = 350;
+
+                // Create board squares
+                for (let i = 0; i < gameData.boardSize; i++) {
+                    gameData.boardState[i] = [];
+                    for (let j = 0; j < gameData.boardSize; j++) {
+                        const square = document.createElement('div');
+                        square.className = `square w-full h-full flex items-center justify-center ${(i + j) % 2 === 0 ? 'bg-gray-200' : 'bg-gray-600'}`;
+                        square.dataset.row = i;
+                        square.dataset.col = j;
+                        boardElement.appendChild(square);
+                        gameData.boardState[i][j] = null;
+                    }
+                }
+
+                // Setup black (computer) pieces
+                for (let i = 0; i < 3; i++) {
+                    for (let j = 0; j < gameData.boardSize; j++) {
+                        if ((i + j) % 2 !== 0) {
+                            gameData.boardState[i][j] = { player: 'black', isKing: false };
+                        }
+                    }
+                }
+                
+                // Setup red (human) pieces
+                for (let i = 5; i < 8; i++) {
+                    for (let j = 0; j < gameData.boardSize; j++) {
+                        if ((i + j) % 2 !== 0) {
+                            gameData.boardState[i][j] = { player: 'red', isKing: false };
+                        }
+                    }
+                }
+                
+                // New logic for Level 4: all pieces start as kings
+                if (gameData.difficulty === 4) {
+                    for (let i = 0; i < gameData.boardSize; i++) {
+                        for (let j = 0; j < gameData.boardSize; j++) {
+                            if (gameData.boardState[i][j]) {
+                                gameData.boardState[i][j].isKing = true;
+                            }
+                        }
+                    }
+                }
+
+                updateBoard();
+                statusElement.textContent = "Your Turn (Red)";
+                scoreDisplayElement.textContent = `Your Score: ${gameData.humanScore}`;
+                startCountdown();
+            }
+
+            // Starts the countdown timer
+            function startCountdown() {
+                gameData.countdownInterval = setInterval(() => {
+                    if (gameData.countdownTime > 0) {
+                        gameData.countdownTime--;
+                        countdownDisplay.textContent = `Time: ${gameData.countdownTime}`;
+                    } else {
+                        clearInterval(gameData.countdownInterval);
+                        showMessage("Time's up! Computer Wins!");
+                    }
+                }, 1000);
+            }
+
+            // Updates the visual representation of the board based on the boardState array
+            function updateBoard() {
+                const squares = boardElement.querySelectorAll('.square');
+                squares.forEach(square => {
+                    const row = parseInt(square.dataset.row);
+                    const col = parseInt(square.dataset.col);
+                    square.innerHTML = '';
+                    square.classList.remove('selectable', 'bg-blue-300');
+
+                    const piece = gameData.boardState[row][col];
+                    if (piece) {
+                        const pieceDiv = document.createElement('div');
+                        pieceDiv.className = `piece w-4/5 h-4/5 rounded-full shadow-lg flex items-center justify-center cursor-pointer transition-transform duration-200 ${piece.player}-piece ${piece.isKing ? 'king' : ''}`;
+                        pieceDiv.dataset.player = piece.player;
+                        pieceDiv.dataset.king = piece.isKing;
+                        square.appendChild(pieceDiv);
+                    }
+                });
+                scoreDisplayElement.textContent = `Your Score: ${gameData.humanScore}`;
+            }
+
+            // Highlights the selected piece and possible moves
+            function highlightMoves(row, col) {
+                const piece = gameData.boardState[row][col];
+                if (!piece || piece.player !== gameData.turn || gameData.computerIsThinking) return;
+
+                const squares = boardElement.querySelectorAll('.square');
+                squares.forEach(s => {
+                    s.classList.remove('selectable', 'bg-blue-300');
+                    const pieceElement = s.querySelector('.piece');
+                    if (pieceElement) {
+                         pieceElement.classList.remove('selected');
+                    }
+                });
+                
+                const validMoves = getValidMoves(row, col, gameData.boardState);
+
+                if (validMoves.length > 0) {
+                    const selectedPieceElement = squares[row * gameData.boardSize + col].querySelector('.piece');
+                    if (selectedPieceElement) {
+                        selectedPieceElement.classList.add('selected');
+                    }
+                    squares.forEach(square => {
+                        const r = parseInt(square.dataset.row);
+                        const c = parseInt(square.dataset.col);
+                        if (validMoves.some(move => move.toRow === r && move.toCol === c)) {
+                            square.classList.add('selectable');
+                            square.classList.add('bg-blue-300');
+                        }
+                    });
+                }
+            }
+            
+            // Gets all valid moves for a piece, including jumps
+            function getValidMoves(row, col, currentBoard) {
+                const moves = [];
+                const piece = currentBoard[row][col];
+                if (!piece) return moves;
+                
+                const direction = piece.player === 'black' ? 1 : -1;
+                const kingDirections = [-1, 1];
+                
+                // First, check for jumps, as they are mandatory
+                const jumpMoves = [];
+                for (const d of kingDirections) {
+                    for (const dc of [-1, 1]) {
+                        // Check single square jumps
+                        const jumpRow = row + d;
+                        const jumpCol = col + dc;
+                        const newRow = row + 2 * d;
+                        const newCol = col + 2 * dc;
+                        
+                        if (isValidSquare(newRow, newCol) && currentBoard[jumpRow][jumpCol] && currentBoard[jumpRow][jumpCol].player !== piece.player && !currentBoard[newRow][newCol]) {
+                            jumpMoves.push({ fromRow: row, fromCol: col, toRow: newRow, toCol: newCol, isJump: true, capturedRow: jumpRow, capturedCol: jumpCol });
+                        }
+                    }
+                }
+                
+                if (jumpMoves.length > 0) {
+                    return jumpMoves;
+                }
+                
+                // If no jumps, check for single moves
+                const directionsToCheck = piece.isKing ? kingDirections : [direction];
+                for (const d of directionsToCheck) {
+                    for (const dc of [-1, 1]) {
+                        const newRow = row + d;
+                        const newCol = col + dc;
+                        
+                        if (isValidSquare(newRow, newCol) && !currentBoard[newRow][newCol]) {
+                            moves.push({ fromRow: row, fromCol: col, toRow: newRow, toCol: newCol, isJump: false });
+                        }
+                    }
+                }
+                
+                return moves;
+            }
+            
+            // Gets all valid moves for a given player on a given board
+            function getAllValidMoves(player, currentBoard) {
+                const allMoves = [];
+                for (let r = 0; r < gameData.boardSize; r++) {
+                    for (let c = 0; c < gameData.boardSize; c++) {
+                        const piece = currentBoard[r][c];
+                        if (piece && piece.player === player) {
+                            const moves = getValidMoves(r, c, currentBoard);
+                            allMoves.push(...moves);
+                        }
+                    }
+                }
+                
+                const jumpMoves = allMoves.filter(m => m.isJump);
+                return jumpMoves.length > 0 ? jumpMoves : allMoves;
+            }
+
+            // Checks if a square is within the board boundaries
+            function isValidSquare(row, col) {
+                return row >= 0 && row < gameData.boardSize && col >= 0 && col < gameData.boardSize;
+            }
+
+            // Handles a piece being selected or moved
+            boardElement.addEventListener('click', (e) => {
+                if (gameData.gameOver || gameData.computerIsThinking) return;
+
+                const square = e.target.closest('.square');
+                if (!square) return;
+
+                const row = parseInt(square.dataset.row);
+                const col = parseInt(square.dataset.col);
+
+                const piece = gameData.boardState[row][col];
+                
+                if (gameData.selectedPiece && square.classList.contains('selectable')) {
+                    // Move the piece
+                    const fromRow = gameData.selectedPiece.row;
+                    const fromCol = gameData.selectedPiece.col;
+
+                    const validMoves = getValidMoves(fromRow, fromCol, gameData.boardState);
+                    const move = validMoves.find(m => m.toRow === row && m.toCol === col);
+
+                    if (move) {
+                        applyMove(move);
+                        gameData.selectedPiece = null;
+                        updateBoard();
+                        checkWin();
+                        switchTurn();
+                    }
+                } else if (piece && piece.player === gameData.turn) {
+                    // Select the piece
+                    gameData.selectedPiece = { row, col };
+                    updateBoard();
+                    highlightMoves(row, col);
+                } else {
+                    // Deselect
+                    gameData.selectedPiece = null;
+                    updateBoard();
+                }
+            });
+
+            // Applies a move to the current board state and handles scoring
+            function applyMove(move, currentBoard = gameData.boardState) {
+                const movingPiece = currentBoard[move.fromRow][move.fromCol];
+                currentBoard[move.toRow][move.toCol] = movingPiece;
+                currentBoard[move.fromRow][move.fromCol] = null;
+
+                if (move.isJump) {
+                    // Standard single jump capture
+                    currentBoard[move.capturedRow][move.capturedCol] = null;
+                    if (movingPiece.player === 'red') {
+                        gameData.humanScore += movingPiece.isKing ? 10 : 5;
+                    } else {
+                        gameData.humanScore -= movingPiece.isKing ? 10 : 5;
+                    }
+                }
+
+                // Check for kinging
+                if (gameData.difficulty !== 4) { // Only king if not in King's Gambit mode
+                    if (move.toRow === 0 && movingPiece.player === 'red') {
+                        movingPiece.isKing = true;
+                    } else if (move.toRow === gameData.boardSize - 1 && movingPiece.player === 'black') {
+                        movingPiece.isKing = true;
+                    }
+                }
+            }
+
+            // Switches the turn between players
+            function switchTurn() {
+                gameData.turn = gameData.turn === 'red' ? 'black' : 'red';
+                statusElement.textContent = gameData.turn === 'red' ? "Your Turn (Red)" : "Computer's Turn (Black)";
+                
+                if (gameData.turn === 'black') {
+                    gameData.computerIsThinking = true;
+                    setTimeout(makeComputerMove, 1000);
+                } else {
+                    gameData.computerIsThinking = false;
+                }
+                updateBoard();
+            }
+
+            // Checks for a win condition
+            function checkWin() {
+                const blackPieces = gameData.boardState.flat().filter(p => p && p.player === 'black').length;
+                const redPieces = gameData.boardState.flat().filter(p => p && p.player === 'red').length;
+
+                if (blackPieces === 0) {
+                    showMessage("You Win!");
+                } else if (redPieces === 0) {
+                    showMessage("Computer Wins!");
+                } else if (getAllValidMoves('red', gameData.boardState).length === 0) {
+                    showMessage("Computer Wins! You have no moves.");
+                } else if (getAllValidMoves('black', gameData.boardState).length === 0) {
+                    showMessage("You Win! Computer has no moves.");
+                }
+            }
+            
+            // Computer AI Logic
+            function makeComputerMove() {
+                const moves = getAllValidMoves('black', gameData.boardState);
+                if (moves.length === 0) {
+                    showMessage("You Win! Computer has no moves.");
+                    return;
+                }
+                
+                let bestMove = null;
+
+                if (gameData.difficulty === 1) { // Easy
+                    const jumpMoves = moves.filter(m => m.isJump);
+                    if (jumpMoves.length > 0) {
+                        bestMove = jumpMoves[Math.floor(Math.random() * jumpMoves.length)];
+                    } else {
+                        bestMove = moves[Math.floor(Math.random() * moves.length)];
+                    }
+                } else if (gameData.difficulty === 2) { // Medium
+                    // Find a move that captures, if one exists
+                    const jumpMoves = moves.filter(m => m.isJump);
+                    if (jumpMoves.length > 0) {
+                        bestMove = jumpMoves[Math.floor(Math.random() * jumpMoves.length)];
+                    } else {
+                        // Otherwise, find a move that doesn't lead to a capture
+                        const safeMoves = moves.filter(move => {
+                            const newBoard = JSON.parse(JSON.stringify(gameData.boardState));
+                            applyMove(move, newBoard);
+                            // Check if the new piece can be captured immediately
+                            const opponentMoves = getAllValidMoves('red', newBoard);
+                            return !opponentMoves.some(m => m.capturedRow === move.toRow && m.capturedCol === move.toCol);
+                        });
+                        bestMove = safeMoves.length > 0 ? safeMoves[Math.floor(Math.random() * safeMoves.length)] : moves[Math.floor(Math.random() * moves.length)];
+                    }
+                } else if (gameData.difficulty === 3) { // Hard
+                    let bestScore = -Infinity;
+                    for (const move of moves) {
+                        const newBoard = JSON.parse(JSON.stringify(gameData.boardState));
+                        applyMove(move, newBoard);
+                        const score = minimax(newBoard, 2, false); // Look ahead 2 moves
+                        if (score > bestScore) {
+                            bestScore = score;
+                            bestMove = move;
+                        }
+                    }
+                } else if (gameData.difficulty === 4) {
+                    // Level 4 AI logic: Look ahead 4 moves
+                    let bestScore = -Infinity;
+                    for (const move of moves) {
+                        const newBoard = JSON.parse(JSON.stringify(gameData.boardState));
+                        applyMove(move, newBoard);
+                        const score = minimax(newBoard, 4, false); // Look ahead 4 moves
+                        if (score > bestScore) {
+                            bestScore = score;
+                            bestMove = move;
+                        }
+                    }
+                }
+                
+                if (bestMove) {
+                    applyMove(bestMove);
+                    updateBoard();
+                    checkWin();
+                    switchTurn();
+                } else {
+                    showMessage("You Win! Computer has no moves.");
+                }
+            }
+            
+            // Minimax algorithm for "hard" difficulty
+            function minimax(currentBoard, depth, isMaximizingPlayer) {
+                if (depth === 0 || isGameOver(currentBoard)) {
+                    return evaluateBoard(currentBoard);
+                }
+                
+                const player = isMaximizingPlayer ? 'black' : 'red';
+                const moves = getAllValidMoves(player, currentBoard);
+                
+                if (isMaximizingPlayer) {
+                    let maxEval = -Infinity;
+                    for (const move of moves) {
+                        const newBoard = JSON.parse(JSON.stringify(currentBoard));
+                        applyMove(move, newBoard);
+                        const evaluation = minimax(newBoard, depth - 1, false);
+                        maxEval = Math.max(maxEval, evaluation);
+                    }
+                    return maxEval;
+                } else {
+                    let minEval = Infinity;
+                    for (const move of moves) {
+                        const newBoard = JSON.parse(JSON.stringify(currentBoard));
+                        applyMove(move, newBoard);
+                        const evaluation = minimax(newBoard, depth - 1, true);
+                        minEval = Math.min(minEval, evaluation);
+                    }
+                    return minEval;
+                }
+            }
+            
+            function evaluateBoard(board) {
+                let score = 0;
+                for (let r = 0; r < gameData.boardSize; r++) {
+                    for (let c = 0; c < gameData.boardSize; c++) {
+                        const piece = board[r][c];
+                        if (piece) {
+                            if (piece.player === 'black') {
+                                score += piece.isKing ? 2 : 1;
+                            } else {
+                                score -= piece.isKing ? 2 : 1;
+                            }
+                        }
+                    }
+                }
+                return score;
+            }
+            
+            function isGameOver(board) {
+                const blackPieces = board.flat().filter(p => p && p.player === 'black').length;
+                const redPieces = board.flat().filter(p => p && p.player === 'red').length;
+                return blackPieces === 0 || redPieces === 0;
+            }
+
+            // Event listeners
+            startBtn.addEventListener('click', () => {
+                howToPlayScreen.classList.add('hidden');
+                welcomeScreen.classList.remove('hidden');
+            });
+
+            levelCards.forEach(card => {
+                card.addEventListener('click', () => {
+                    const level = parseInt(card.dataset.level);
+                    gameData.difficulty = level;
+                    welcomeScreen.classList.add('hidden');
+                    gameScreen.classList.remove('hidden');
+                    initializeGame();
+                });
+            });
+
+            resetBtn.addEventListener('click', () => {
+                gameScreen.classList.add('hidden');
+                welcomeScreen.classList.remove('hidden');
+            });
+        });
+    </script>
+</body>
+</html>
